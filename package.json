@@ -1,0 +1,33 @@
+{
+  "name": "school-game-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "School Game Hub — Polytrack, Kirilion, Dropzone FFA",
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c green,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "tsx watch server/index.ts",
+    "dev:client": "npm run dev --prefix client",
+    "build": "npm run build --prefix client",
+    "start": "tsx server/index.ts",
+    "tunnel": "cloudflared tunnel --url http://127.0.0.1:3847"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1",
+    "tsx": "^4.20.3",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.3.0",
+    "concurrently": "^9.2.0",
+    "typescript": "^5.9.2"
+  }
+}

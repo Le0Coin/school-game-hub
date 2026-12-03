@@ -1,0 +1,10 @@
+node_modules/
+client/node_modules/
+client/dist/
+dist/
+data/*.sqlite
+data/*.sqlite-*
+data/passwords.txt
+.DS_Store
+.env
+*.log

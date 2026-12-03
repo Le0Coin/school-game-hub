@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #13231c;
+  --paper: #f3efe4;
+  --foam: #d7f0e5;
+  --moss: #1f6f54;
+  --moss-deep: #0f3d2e;
+  --amber: #e6a23c;
+  --coral: #d95d39;
+  --sky: #4ea8a0;
+  --line: rgba(19, 35, 28, 0.12);
+  --shadow: 0 18px 50px rgba(15, 61, 46, 0.18);
+  font-family: "DM Sans", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #c8ebe0 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #f6d9a8 0%, transparent 50%),
+    linear-gradient(160deg, #f7f3ea 0%, #e7f2ec 45%, #f3efe4 100%);
+  background-attachment: fixed;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.display {
+  font-family: "Archivo Black", sans-serif;
+  letter-spacing: -0.03em;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(230, 162, 60, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(230, 162, 60, 0);
+  }
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.anim-rise {
+  animation: rise-in 0.55s ease both;
+}
+
+.anim-delay-1 {
+  animation-delay: 0.08s;
+}
+.anim-delay-2 {
+  animation-delay: 0.16s;
+}
+.anim-delay-3 {
+  animation-delay: 0.24s;
+}
+
+.anim-glow {
+  animation: pulse-glow 2.4s ease-in-out infinite;
+}
+
+.anim-float {
+  animation: floaty 4.5s ease-in-out infinite;
+}
