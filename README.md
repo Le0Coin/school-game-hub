@@ -4,7 +4,7 @@ Private school games hub with accounts, a shared gate password, trophies, and th
 
 1. **Polytrack** — unofficial reupload of [Kodub’s PolyTrack](https://www.kodub.com/apps/polytrack) (non-commercial, with credit; see `client/public/games/polytrack/ATTRIBUTION.txt`)
 2. **Krillion** — [OpenKrillion](https://github.com/VulcanEon/openkrillion.com-service) endless practice (MIT), unlimited runs
-3. **Balatro** — [Browslatro](https://github.com/oreoshake-s-team/browslatro) open-source Balatro remake (MIT). Best ante wins a trophy.
+3. **Balatro** — [Open Poker](https://github.com/papiguy/open-poker) open-source Balatro clone (MIT). Best ante wins a trophy.
 
 ## Quick start
 
@@ -31,4 +31,4 @@ npm run tunnel
 
 - PolyTrack © Kodub — hosted under their Mods and Reuploads terms
 - Krillion endless practice — OpenKrillion contributors (MIT)
-- Browslatro — Neil Matatall / oreoshake-s-team (MIT). Not affiliated with LocalThunk / Playstack / Balatro.
+- Open Poker — open-source Balatro clone (MIT). Not affiliated with LocalThunk / Playstack / Balatro.

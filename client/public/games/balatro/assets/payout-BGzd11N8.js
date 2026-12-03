@@ -1,1 +1,0 @@
-function e(e){return e.savedByMrBones||e.smallBlindSkipped?0:e.blind+2}function t(e,t=5){if(e<=0)return 0;let n=Math.floor(e/5);return Math.min(n,t)}export{e as n,t};

@@ -144,7 +144,7 @@ app.get("/api/hub", requireAuth, requireGate, (_req, res) => {
       {
         id: "balatro",
         name: "Balatro",
-        blurb: "Browslatro — open-source Balatro remake (MIT). Best ante trophy.",
+        blurb: "Open Poker — Balatro clone with felt table, blinds, jokers & shop.",
       },
     ],
     trophies: trophyLeaderboard(),
