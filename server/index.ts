@@ -22,6 +22,8 @@ import {
   fortniteLeaderboard,
   submitFortniteKills,
   syncPasswordFile,
+  polyLeaderboardNative,
+  userTrophyCount,
 } from "./db.js";
 import { GATE_PASSWORD, PORT, SESSION_COOKIE } from "./config.js";
 import { requireAuth, requireGate, readSession, type AuthedRequest } from "./auth.js";
@@ -38,6 +40,7 @@ app.use(
   }),
 );
 app.use(express.json({ limit: "256kb" }));
+app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 function setSession(res: express.Response, token: string) {
@@ -180,6 +183,49 @@ app.post("/api/poly/submit", requireAuth, requireGate, (req: AuthedRequest, res)
   } catch (e) {
     res.status(400).json({ error: e instanceof Error ? e.message : "Bad submit" });
   }
+});
+
+/** PolyTrack-native school leaderboard (XHR bridge target). */
+app.get("/api/poly/v6/leaderboard", requireAuth, requireGate, (req: AuthedRequest, res) => {
+  const trackId = String(req.query.trackId || "");
+  const skip = Math.max(0, Number(req.query.skip) || 0);
+  const amount = Math.min(50, Math.max(1, Number(req.query.amount) || 10));
+  res.json(polyLeaderboardNative(trackId, skip, amount, req.user!.id));
+});
+
+app.post("/api/poly/v6/leaderboard", requireAuth, requireGate, (req: AuthedRequest, res) => {
+  try {
+    const trackId = String(req.body?.trackId || "");
+    const frames = Number(req.body?.frames);
+    // frames are milliseconds in PolyTrack 0.6
+    submitPolyTime(req.user!.id, trackId, frames);
+    const board = polyLeaderboardNative(trackId, 0, 100);
+    const pos =
+      board.entries.findIndex((e) => e.userId === String(req.user!.id)) + 1 || board.total;
+    res.json({ uploadId: Date.now(), previousPosition: 0, newPosition: pos });
+  } catch (e) {
+    res.status(400).json({ error: e instanceof Error ? e.message : "Bad submit" });
+  }
+});
+
+app.get("/api/poly/v6/leaderboardUserEntry", requireAuth, requireGate, (req: AuthedRequest, res) => {
+  const trackId = String(req.query.trackId || "");
+  const best = polyBestForUser(req.user!.id, trackId);
+  if (best == null) {
+    res.json(null);
+    return;
+  }
+  const board = polyLeaderboardNative(trackId, 0, 500);
+  const entry = board.entries.find((e) => e.userId === String(req.user!.id)) || null;
+  res.json(entry);
+});
+
+app.get("/api/me/trophies", requireAuth, requireGate, (req: AuthedRequest, res) => {
+  res.json({
+    trophies: userTrophyCount(req.user!.id),
+    board: trophyLeaderboard(),
+    poly: polyTrophies(),
+  });
 });
 
 app.get("/api/kirilion/leaderboard", requireAuth, requireGate, (_req, res) => {

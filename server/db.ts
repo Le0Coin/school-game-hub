@@ -110,17 +110,36 @@ export function destroySession(token: string) {
   db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
 }
 
+/** Official PolyTrack 0.6.3 track IDs (sha hashes from Kodub catalog). */
 export const POLY_TRACKS = [
-  { id: "summit-sprint", name: "Summit Sprint", laps: 3 },
-  { id: "harbor-loop", name: "Harbor Loop", laps: 3 },
-  { id: "neon-canyon", name: "Neon Canyon", laps: 3 },
-  { id: "schoolyard", name: "Schoolyard Circuit", laps: 2 },
-  { id: "skybridge", name: "Skybridge", laps: 3 },
+  { id: "5803f9e963625804e3de3246d043dc7dde847aa32e991f7f7326b0453f1fa038", name: "Summer 1", laps: 3 },
+  { id: "7eac4fee1111152cfba4d3737410264ca0f22c7f5a2211e79f0099589b8b48c0", name: "Summer 2", laps: 3 },
+  { id: "148826aa16ffaa23dbc453b32cff05e025ddbce1773fc7733cc13d218926515a", name: "Summer 3", laps: 3 },
+  { id: "93c7363dfea7fb09ca1d23b72cad5df43a30841d41c8ff25fb544c85bb03c7ae", name: "Summer 4", laps: 3 },
+  { id: "7603aaeffa1989a649dfaa8e1804bed4481b49df233e377687d0669899566e52", name: "Summer 5", laps: 3 },
+  { id: "c117823cf6788e3247b9ee63a0c091c07352bbe352c650a7790dc6718148c2fa", name: "Summer 6", laps: 3 },
+  { id: "e4bcaca3a583bb0eb62a700a69d14e89c852f0c5bf740fca76e0519ebdfc9ab1", name: "Summer 7", laps: 3 },
+  { id: "7239b17057127936907a805b0caa5d8c6f6c97eca9bdabf1a5312dce479629b7", name: "Winter 1", laps: 3 },
+  { id: "99864b635d1891d22e17eb9267527a07a92c49c0f02893729fa2ded90e3ca0f9", name: "Winter 2", laps: 3 },
+  { id: "a5341fe706097cff2a3812a3fc0d87399254557328351ae8e5c882700fc1a196", name: "Winter 3", laps: 3 },
+  { id: "7d134c939df80c676a258266201beedd3b93572d5603f3ff4339ff8679803715", name: "Winter 4", laps: 3 },
+  { id: "2fe4bd46b0075cc25fc770ce50adbb68447cf493c999635bb272d231811dd264", name: "Winter 5", laps: 3 },
+  { id: "c20b4ee3cd517ca6cae7e43f047548757287fbd08ba81b97892a3ef520159a34", name: "Desert 1", laps: 3 },
+  { id: "88647ea04145fbbbb19b55f1590e038fb0378acb2571110f02cb545cc46b0d57", name: "Desert 2", laps: 3 },
+  { id: "2806030c503abb41a1a26fa9a570888be14296172bb273798ef0ad87a108a2ec", name: "Desert 3", laps: 3 },
+  { id: "4697ea67b18c3f49b30a3d8884602115536650bc5435c88e3732e64d21a72d33", name: "Desert 4", laps: 3 },
+  { id: "e5d084e06db4ab71196fea44efeceb23c8561266a78669c324a38f92581fe2db", name: "Desert 5", laps: 3 },
 ] as const;
 
+const TRACK_NAME = new Map(POLY_TRACKS.map((t) => [t.id, t.name]));
+
+export function trackName(trackId: string) {
+  return TRACK_NAME.get(trackId as (typeof POLY_TRACKS)[number]["id"]) || trackId.slice(0, 8);
+}
+
 export function submitPolyTime(userId: number, trackId: string, timeMs: number) {
-  if (!POLY_TRACKS.some((t) => t.id === trackId)) throw new Error("Unknown track");
-  if (!Number.isFinite(timeMs) || timeMs < 1000 || timeMs > 30 * 60 * 1000) {
+  if (!trackId || trackId.length < 8) throw new Error("Unknown track");
+  if (!Number.isFinite(timeMs) || timeMs < 500 || timeMs > 30 * 60 * 1000) {
     throw new Error("Invalid time");
   }
   db.prepare("INSERT INTO poly_times (user_id, track_id, time_ms) VALUES (?, ?, ?)").run(
@@ -128,6 +147,64 @@ export function submitPolyTime(userId: number, trackId: string, timeMs: number) 
     trackId,
     Math.round(timeMs),
   );
+}
+
+/** PolyTrack-compatible leaderboard payload. frames == milliseconds. */
+export function polyLeaderboardNative(
+  trackId: string,
+  skip = 0,
+  amount = 10,
+  selfUserId?: number,
+) {
+  const all = db
+    .prepare(
+      `SELECT u.id AS user_id, u.username, MIN(p.time_ms) AS time_ms, MIN(p.id) AS entry_id
+       FROM poly_times p JOIN users u ON u.id = p.user_id
+       WHERE p.track_id = ?
+       GROUP BY p.user_id
+       ORDER BY time_ms ASC`,
+    )
+    .all(trackId) as {
+    user_id: number;
+    username: string;
+    time_ms: number;
+    entry_id: number;
+  }[];
+  const rows = all.slice(skip, skip + amount);
+  // Default car style: 16 zero bytes, base64
+  const carStyle = Buffer.alloc(16, 0).toString("base64");
+  let userEntry: { position: number; frames: number; id: number } | null = null;
+  if (selfUserId != null) {
+    const idx = all.findIndex((r) => r.user_id === selfUserId);
+    if (idx >= 0) {
+      userEntry = {
+        position: idx + 1,
+        frames: all[idx].time_ms,
+        id: all[idx].entry_id,
+      };
+    }
+  }
+  return {
+    total: all.length,
+    entries: rows.map((r) => ({
+      id: r.entry_id,
+      userId: String(r.user_id),
+      nickname: r.username,
+      frames: r.time_ms,
+      time: new Date().toISOString(),
+      carStyle,
+      verifiedState: 1,
+      countryCode: null,
+    })),
+    userEntry,
+  };
+}
+
+export function userTrophyCount(userId: number) {
+  const user = getUserById(userId);
+  if (!user) return 0;
+  const board = trophyLeaderboard();
+  return board.find((b) => b.username.toLowerCase() === user.username.toLowerCase())?.trophies ?? 0;
 }
 
 export function polyLeaderboard(trackId: string, limit = 20) {
@@ -156,7 +233,11 @@ export function polyBestForUser(userId: number, trackId: string): number | null 
 export function polyTrophies() {
   const holders: { track_id: string; track_name: string; username: string; time_ms: number }[] =
     [];
-  for (const track of POLY_TRACKS) {
+  // Any track that has times can award a trophy (official + community)
+  const trackIds = db
+    .prepare(`SELECT DISTINCT track_id FROM poly_times`)
+    .all() as { track_id: string }[];
+  for (const { track_id } of trackIds) {
     const row = db
       .prepare(
         `SELECT u.username, MIN(p.time_ms) AS time_ms
@@ -166,11 +247,11 @@ export function polyTrophies() {
          ORDER BY time_ms ASC
          LIMIT 1`,
       )
-      .get(track.id) as { username: string; time_ms: number } | undefined;
+      .get(track_id) as { username: string; time_ms: number } | undefined;
     if (row) {
       holders.push({
-        track_id: track.id,
-        track_name: track.name,
+        track_id,
+        track_name: trackName(track_id),
         username: row.username,
         time_ms: row.time_ms,
       });
