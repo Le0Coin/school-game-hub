@@ -41,15 +41,16 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  CREATE TABLE IF NOT EXISTS fortnite_kills (
-    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    kills INTEGER NOT NULL DEFAULT 0,
-    deaths INTEGER NOT NULL DEFAULT 0,
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  CREATE TABLE IF NOT EXISTS balatro_scores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    score INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE INDEX IF NOT EXISTS idx_poly_track_time ON poly_times(track_id, time_ms);
   CREATE INDEX IF NOT EXISTS idx_kirilion_score ON kirilion_scores(score DESC);
+  CREATE INDEX IF NOT EXISTS idx_balatro_score ON balatro_scores(score DESC);
 `);
 
 const passwordsPath = path.join(dataDir, "passwords.txt");
@@ -277,16 +278,17 @@ export function trophyLeaderboard() {
     .get() as { username: string; score: number } | undefined;
   if (k) counts.set(k.username, (counts.get(k.username) ?? 0) + 1);
 
-  // Fortnite kill leader trophy
-  const f = db
+  // Balatro best-ante trophy
+  const b = db
     .prepare(
-      `SELECT u.username, f.kills
-       FROM fortnite_kills f JOIN users u ON u.id = f.user_id
-       ORDER BY f.kills DESC, f.deaths ASC
+      `SELECT u.username, MAX(b.score) AS score
+       FROM balatro_scores b JOIN users u ON u.id = b.user_id
+       GROUP BY b.user_id
+       ORDER BY score DESC
        LIMIT 1`,
     )
-    .get() as { username: string; kills: number } | undefined;
-  if (f && f.kills > 0) counts.set(f.username, (counts.get(f.username) ?? 0) + 1);
+    .get() as { username: string; score: number } | undefined;
+  if (b && b.score > 0) counts.set(b.username, (counts.get(b.username) ?? 0) + 1);
 
   return [...counts.entries()]
     .map(([username, trophies]) => ({ username, trophies }))
@@ -313,47 +315,26 @@ export function kirilionLeaderboard(limit = 20) {
     .all(limit) as { username: string; score: number }[];
 }
 
-export function recordFortniteKill(killerId: number, victimId: number | null) {
-  db.prepare(
-    `INSERT INTO fortnite_kills (user_id, kills, deaths, updated_at)
-     VALUES (?, 1, 0, datetime('now'))
-     ON CONFLICT(user_id) DO UPDATE SET
-       kills = kills + 1,
-       updated_at = datetime('now')`,
-  ).run(killerId);
-  if (victimId) {
-    db.prepare(
-      `INSERT INTO fortnite_kills (user_id, kills, deaths, updated_at)
-       VALUES (?, 0, 1, datetime('now'))
-       ON CONFLICT(user_id) DO UPDATE SET
-         deaths = deaths + 1,
-         updated_at = datetime('now')`,
-    ).run(victimId);
+export function submitBalatro(userId: number, score: number) {
+  if (!Number.isFinite(score) || score < 0 || score > 1_000_000_000) {
+    throw new Error("Invalid score");
   }
+  db.prepare("INSERT INTO balatro_scores (user_id, score) VALUES (?, ?)").run(
+    userId,
+    Math.round(score),
+  );
 }
 
-export function fortniteLeaderboard(limit = 20) {
+export function balatroLeaderboard(limit = 20) {
   return db
     .prepare(
-      `SELECT u.username, f.kills, f.deaths
-       FROM fortnite_kills f JOIN users u ON u.id = f.user_id
-       ORDER BY f.kills DESC, f.deaths ASC
+      `SELECT u.username, MAX(b.score) AS score
+       FROM balatro_scores b JOIN users u ON u.id = b.user_id
+       GROUP BY b.user_id
+       ORDER BY score DESC
        LIMIT ?`,
     )
-    .all(limit) as { username: string; kills: number; deaths: number }[];
-}
-
-/** Manual / session best kill count for Oneshot-style games. */
-export function submitFortniteKills(userId: number, kills: number) {
-  if (!Number.isFinite(kills) || kills < 0 || kills > 10_000) throw new Error("Invalid kills");
-  const k = Math.round(kills);
-  db.prepare(
-    `INSERT INTO fortnite_kills (user_id, kills, deaths, updated_at)
-     VALUES (?, ?, 0, datetime('now'))
-     ON CONFLICT(user_id) DO UPDATE SET
-       kills = MAX(kills, excluded.kills),
-       updated_at = datetime('now')`,
-  ).run(userId, k);
+    .all(limit) as { username: string; score: number }[];
 }
 
 syncPasswordFile();

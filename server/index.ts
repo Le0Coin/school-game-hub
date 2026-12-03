@@ -19,15 +19,14 @@ import {
   submitPolyTime,
   submitKirilion,
   kirilionLeaderboard,
-  fortniteLeaderboard,
-  submitFortniteKills,
+  balatroLeaderboard,
+  submitBalatro,
   syncPasswordFile,
   polyLeaderboardNative,
   userTrophyCount,
 } from "./db.js";
 import { GATE_PASSWORD, PORT, SESSION_COOKIE } from "./config.js";
 import { requireAuth, requireGate, readSession, type AuthedRequest } from "./auth.js";
-import { attachFortnite } from "./fortnite.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -143,9 +142,9 @@ app.get("/api/hub", requireAuth, requireGate, (_req, res) => {
         blurb: "OpenKrillion endless dive. Unlimited practice. Best score trophy.",
       },
       {
-        id: "fortnite",
-        name: "Dropzone",
-        blurb: "Oneshot Royale — Fortnite-style battle royale (MIT).",
+        id: "balatro",
+        name: "Balatro",
+        blurb: "Browslatro — open-source Balatro remake (MIT). Best ante trophy.",
       },
     ],
     trophies: trophyLeaderboard(),
@@ -245,16 +244,16 @@ app.post("/api/kirilion/submit", requireAuth, requireGate, (req: AuthedRequest, 
   }
 });
 
-app.get("/api/fortnite/leaderboard", requireAuth, requireGate, (_req, res) => {
-  res.json({ leaders: fortniteLeaderboard(25) });
+app.get("/api/balatro/leaderboard", requireAuth, requireGate, (_req, res) => {
+  res.json({ leaders: balatroLeaderboard(25) });
 });
 
-app.post("/api/fortnite/submit", requireAuth, requireGate, (req: AuthedRequest, res) => {
+app.post("/api/balatro/submit", requireAuth, requireGate, (req: AuthedRequest, res) => {
   try {
-    submitFortniteKills(req.user!.id, Number(req.body?.kills));
+    submitBalatro(req.user!.id, Number(req.body?.score));
     res.json({
       ok: true,
-      leaders: fortniteLeaderboard(15),
+      leaders: balatroLeaderboard(15),
       trophyBoard: trophyLeaderboard(),
     });
   } catch (e) {
@@ -265,8 +264,6 @@ app.post("/api/fortnite/submit", requireAuth, requireGate, (req: AuthedRequest, 
 app.get("/api/session-token", requireAuth, requireGate, (req, res) => {
   res.json({ token: readSession(req) });
 });
-
-attachFortnite(httpServer);
 
 const clientDist = path.resolve(__dirname, "../client/dist");
 if (fs.existsSync(clientDist)) {

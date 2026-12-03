@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="/games/balatro/favicon.ico" sizes="any" />
+    <link rel="icon" href="/games/balatro/logo.svg" type="image/svg+xml" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/games/balatro/favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/games/balatro/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/games/balatro/favicon-48.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="A slimmed down react implementation of the popular poker game, Balatro. Built with React and TypeScript."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="haw" />
+    <meta property="og:site_name" content="Browslatro" />
+    <meta property="og:title" content="Browslatro" />
+    <meta
+      property="og:description"
+      content="A slimmed down react implementation of the popular poker game, Balatro. Built with React and TypeScript."
+    />
+    <meta property="og:url" content="http://localhost:3000/" />
+    <meta property="og:image" content="http://localhost:3000/logo512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="The Browslatro logo" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Browslatro" />
+    <meta
+      name="twitter:description"
+      content="A slimmed down react implementation of the popular poker game, Balatro. Built with React and TypeScript."
+    />
+    <meta name="twitter:image" content="http://localhost:3000/logo512.png" />
+    <meta name="twitter:image:alt" content="The Browslatro logo" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/games/balatro/apple-touch-icon.png" />
+    <link rel="manifest" href="/games/balatro/manifest.json" />
+    <link rel="canonical" href="http://localhost:3000/" />
+    <title>Browslatro — a Balatro-style card game in your browser</title>
+    <style>
+      [data-seo-shell] {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 32px 24px;
+        overflow-y: auto;
+        box-sizing: border-box;
+        background: var(--bg, #12161f);
+        color: var(--text-secondary, #ced4da);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
+          Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
+        font-size: 15px;
+        line-height: 1.5;
+        text-align: center;
+        transition: opacity 200ms ease-out;
+      }
+      [data-seo-shell].seo-shell-dismissing {
+        opacity: 0;
+        pointer-events: none;
+      }
+      [data-seo-shell] h1 {
+        margin: 0;
+        color: var(--text-primary, #f8f9fa);
+        font-size: 26px;
+        line-height: 1.25;
+      }
+      [data-seo-shell] p {
+        margin: 0;
+        max-width: 560px;
+      }
+      [data-seo-shell] ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        max-width: 560px;
+        color: var(--text-muted, #adb5bd);
+      }
+      [data-seo-shell] li {
+        margin: 2px 0;
+      }
+      [data-seo-shell] a {
+        color: var(--accent-chips-text, #74c0fc);
+      }
+      [data-seo-shell] [data-seo-shell-status] {
+        margin-top: 10px;
+        color: var(--text-primary, #f8f9fa);
+        font-weight: 600;
+        animation: seo-shell-pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes seo-shell-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.45;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [data-seo-shell] {
+          transition: none;
+        }
+        [data-seo-shell] [data-seo-shell-status] {
+          animation: none;
+        }
+      }
+      @media (max-height: 560px), (max-width: 480px) {
+        [data-seo-shell] ul {
+          display: none;
+        }
+      }
+    </style>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Browslatro",
+        "url": "http://localhost:3000/",
+        "description": "A slimmed down React implementation of the popular poker game, Balatro.",
+        "image": "http://localhost:3000/logo512.png",
+        "applicationCategory": "GameApplication",
+        "gamePlatform": "Web browser",
+        "genre": "Roguelike deck-building",
+        "inLanguage": ["en", "haw"],
+        "operatingSystem": "Any",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+    <script type="module" crossorigin src="/games/balatro/assets/index-BnbQn5fP.js"></script>
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/rolldown-runtime-aKtaBQYM.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/vendor-BrdygBwY.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/jokerOverrides-DGjFxs_H.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/preload-helper-DDEI5OkJ.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/planets-C-LxKkAa.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/Button-DxfPTIe0.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/RenderProfiler-hPX37_FH.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/JokerStickerBadges-DViFn2Zf.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/useTooltipPosition-_XRT3vdV.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/payout-BGzd11N8.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/useFocusTrap-BX6OrNcc.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/game-lUpr1WaT.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/client-BP8ewkie.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/useConsumableActions-N1o52FP3.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/handLabels-DaOXKPrt.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/formatNumber-UVoD5f1P.js">
+    <link rel="modulepreload" crossorigin href="/games/balatro/assets/ScoringTraceContent-C433M5S1.js">
+    <link rel="stylesheet" crossorigin href="/games/balatro/assets/index-C6bx7VTU.css">
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <main data-seo-shell aria-busy="true">
+      <h1>Browslatro — a Balatro-style card game in your browser</h1>
+      <p>
+        Browslatro is a free, browser-based take on the poker roguelike
+        Balatro. Build a deck, play scoring poker hands, and beat escalating
+        blinds using jokers, vouchers, tarot, planet, and spectral cards.
+      </p>
+      <ul>
+        <li>Poker-hand scoring with chips and multipliers</li>
+        <li>Jokers, vouchers, and boss blinds</li>
+        <li>Tarot, planet, and spectral consumables</li>
+        <li>Plays entirely in your browser — no install required</li>
+        <li>Suggested moves via machine learning</li>
+        <li>AI integration for explaining suggested moves or generating new moves entirely using Anthropic's API (rate-limited public use, unlimited BYOK use)</li>
+      </ul>
+      <p>
+        <a href="https://github.com/oreoshake-s-team/browslatro"
+          >Source code on GitHub</a
+        >
+        ·
+        <a href="https://balatrowiki.org/w/Tutorial">How to play Balatro</a>
+      </p>
+      <p role="status" data-seo-shell-status>Loading…</p>
+    </main>
+    <div id="root"></div>
+  <script src="./school-bridge.js"></script>
+</body>
+</html>

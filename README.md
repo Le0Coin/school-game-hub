@@ -4,7 +4,7 @@ Private school games hub with accounts, a shared gate password, trophies, and th
 
 1. **Polytrack** — unofficial reupload of [Kodub’s PolyTrack](https://www.kodub.com/apps/polytrack) (non-commercial, with credit; see `client/public/games/polytrack/ATTRIBUTION.txt`)
 2. **Krillion** — [OpenKrillion](https://github.com/VulcanEon/openkrillion.com-service) endless practice (MIT), unlimited runs
-3. **Dropzone** — [Oneshot Royale](https://github.com/EricSpencer00/fortnite-oneshot) Fortnite-style battle royale (MIT)
+3. **Balatro** — [Browslatro](https://github.com/oreoshake-s-team/browslatro) open-source Balatro remake (MIT). Best ante wins a trophy.
 
 ## Quick start
 
@@ -31,4 +31,4 @@ npm run tunnel
 
 - PolyTrack © Kodub — hosted under their Mods and Reuploads terms
 - Krillion endless practice — OpenKrillion contributors (MIT)
-- Oneshot Royale — Eric Spencer (MIT)
+- Browslatro — Neil Matatall / oreoshake-s-team (MIT). Not affiliated with LocalThunk / Playstack / Balatro.

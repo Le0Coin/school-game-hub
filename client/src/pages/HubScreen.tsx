@@ -16,7 +16,7 @@ type HubData = {
 const accents: Record<string, string> = {
   polytrack: "from-[#1f6f54] to-[#0f3d2e]",
   kirilion: "from-[#d95d39] to-[#9b2f1a]",
-  fortnite: "from-[#4ea8a0] to-[#1d6f6a]",
+  balatro: "from-[#6c3483] to-[#2c1654]",
 };
 
 export function HubScreen() {
@@ -75,7 +75,7 @@ export function HubScreen() {
         <div className="rounded-3xl bg-white/70 border border-[var(--line)] p-5">
           <h2 className="display text-2xl">Trophy board</h2>
           <p className="text-sm text-[var(--moss)] mb-4">
-            1 trophy per Polytrack record + Krillion #1 + Dropzone kill lead.
+            1 trophy per Polytrack record + Krillion #1 + Balatro ante lead.
           </p>
           <ul className="space-y-2">
             {(data?.trophies || []).length === 0 && (

@@ -1,0 +1,3 @@
+Browslatro — MIT-licensed Balatro-inspired browser remake
+Source: https://github.com/oreoshake-s-team/browslatro
+Not affiliated with LocalThunk / Playstack / Balatro.

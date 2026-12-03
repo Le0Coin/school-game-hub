@@ -4,14 +4,14 @@ import { GateScreen } from "./pages/GateScreen";
 import { HubScreen } from "./pages/HubScreen";
 import { PolytrackPage } from "./games/polytrack/PolytrackPage";
 import { KirilionPage } from "./games/kirilion/KirilionPage";
-import { FortnitePage } from "./games/fortnite/FortnitePage";
+import { BalatroPage } from "./games/balatro/BalatroPage";
 import { useEffect, useState } from "react";
 
-type Route = "hub" | "polytrack" | "kirilion" | "fortnite";
+type Route = "hub" | "polytrack" | "kirilion" | "balatro";
 
 function routeFromHash(): Route {
   const h = location.hash.replace("#", "");
-  if (h === "polytrack" || h === "kirilion" || h === "fortnite") return h;
+  if (h === "polytrack" || h === "kirilion" || h === "balatro") return h;
   return "hub";
 }
 
@@ -38,6 +38,6 @@ export default function App() {
 
   if (route === "polytrack") return <PolytrackPage />;
   if (route === "kirilion") return <KirilionPage />;
-  if (route === "fortnite") return <FortnitePage />;
+  if (route === "balatro") return <BalatroPage />;
   return <HubScreen />;
 }
