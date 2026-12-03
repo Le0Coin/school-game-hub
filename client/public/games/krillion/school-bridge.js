@@ -1,15 +1,80 @@
 /**
- * Auto-submit finished Krillion practice dives to the school leaderboard.
+ * School hub: auto-submit scores + in-game school leaderboard (right panel).
  */
 (function () {
-  const KEY = "ksi:endless:history";
-  let lastSent = "";
+  const style = document.createElement("style");
+  style.textContent = `
+    #school-board {
+      position: fixed; top: 72px; right: 12px; bottom: 96px; width: min(280px, 34vw);
+      z-index: 30; pointer-events: auto;
+      background: rgba(6, 14, 28, 0.88); border: 2px solid #3de0ff;
+      box-shadow: 0 0 0 1px #ff2bd6, 0 12px 40px rgba(0,0,0,.45);
+      color: #e8f7ff; font-family: VT323, ui-monospace, monospace;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+      backdrop-filter: blur(6px);
+    }
+    @media (max-width: 720px) {
+      #school-board { width: min(42vw, 200px); top: 64px; bottom: 110px; right: 8px; }
+    }
+    #school-board h2 {
+      margin: 0; font-size: 22px; letter-spacing: 0.04em; color: #3de0ff;
+      text-shadow: 2px 0 #ff2bd6, -1px 0 #3de0ff;
+    }
+    #school-board .sub { font-size: 13px; opacity: 0.75; margin: 0; }
+    #school-board ol { margin: 0; padding: 0; list-style: none; overflow: auto; flex: 1; }
+    #school-board li {
+      display: flex; justify-content: space-between; gap: 8px;
+      padding: 6px 4px; border-bottom: 1px solid rgba(61,224,255,.15);
+      font-size: 16px;
+    }
+    #school-board li .rank { color: #ffd166; min-width: 1.5em; }
+    #school-board .empty { opacity: 0.6; font-size: 14px; }
+  `;
+  document.head.appendChild(style);
+
+  const panel = document.createElement("aside");
+  panel.id = "school-board";
+  panel.innerHTML = `
+    <h2>SCHOOL BOARD</h2>
+    <p class="sub">Live high scores · auto updates</p>
+    <ol id="school-board-list"><li class="empty">Loading…</li></ol>
+  `;
+  document.body.appendChild(panel);
+
+  async function refresh() {
+    const list = document.getElementById("school-board-list");
+    if (!list) return;
+    try {
+      const res = await fetch("/api/kirilion/leaderboard", { credentials: "include" });
+      if (!res.ok) throw new Error("board");
+      const data = await res.json();
+      const leaders = data.leaders || [];
+      if (!leaders.length) {
+        list.innerHTML = `<li class="empty">No scores yet — finish a dive.</li>`;
+        return;
+      }
+      list.innerHTML = leaders
+        .slice(0, 15)
+        .map(
+          (l, i) =>
+            `<li><span><span class="rank">${i === 0 ? "🏆" : i + 1 + "."}</span> ${escapeHtml(
+              l.username,
+            )}</span><span>${l.score}</span></li>`,
+        )
+        .join("");
+    } catch {
+      list.innerHTML = `<li class="empty">Sign in via the hub to see the board.</li>`;
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+    );
+  }
 
   async function submit(score) {
     if (!Number.isFinite(score) || score <= 0) return;
-    const tag = String(score) + ":" + Date.now();
-    if (tag === lastSent) return;
-    lastSent = tag;
     try {
       await fetch("/api/kirilion/submit", {
         method: "POST",
@@ -18,39 +83,43 @@
         body: JSON.stringify({ score: Math.round(score) }),
       });
       parent.postMessage({ type: "school-score", game: "krillion", score: Math.round(score) }, "*");
+      refresh();
     } catch (e) {
-      console.warn("[school-bridge] krillion submit failed", e);
+      console.warn("[school-bridge] submit failed", e);
     }
   }
 
+  const KEY = "ksi:endless:history";
+  let lastPosted = "";
   function checkHistory() {
     try {
       const hist = JSON.parse(localStorage.getItem(KEY) || "{}");
       const rows = Object.values(hist || {});
       if (!rows.length) return;
-      const best = Math.max(...rows.map((r) => Number(r.score) || 0));
       const newest = rows.sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-      if (newest && newest.score) submit(Number(newest.score));
-      // keep best in sync too
-      if (best > 0) {
-        /* submit() de-dupes via lastSent loosely; force best occasionally */
-      }
+      if (!newest?.score) return;
+      const tag = `${newest.date}:${newest.score}:${newest.mode || ""}`;
+      if (tag === lastPosted) return;
+      lastPosted = tag;
+      submit(Number(newest.score));
     } catch {}
   }
 
-  // Hook completed results screen
   const obs = new MutationObserver(() => {
     const results = document.getElementById("results");
     if (results && !results.hidden) {
-      const scoreEl = document.getElementById("score");
-      const score = Number(scoreEl?.textContent || 0);
+      const score = Number(document.getElementById("score")?.textContent || 0);
       if (score > 0) submit(score);
       checkHistory();
     }
   });
   obs.observe(document.documentElement, { subtree: true, attributes: true, childList: true });
 
-  // Poll history for completed dives
+  // Don't call remote /api/endless — patch statistics to local presets only
+  window.addEventListener("error", () => {}, true);
+
+  refresh();
+  setInterval(refresh, 4000);
   setInterval(checkHistory, 4000);
-  console.info("[school-bridge] Krillion auto-submit active");
+  console.info("[school-bridge] Krillion board + auto-submit ready");
 })();

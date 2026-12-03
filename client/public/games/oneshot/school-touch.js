@@ -10,6 +10,55 @@
   const note = $("touchnote");
   if (note) note.classList.add("hidden");
 
+  // Krillion-style kill board — right side, above touch controls
+  const boardStyle = document.createElement("style");
+  boardStyle.textContent = `
+    #school-kill-board {
+      position: fixed; top: 56px; right: 12px; bottom: auto; width: min(260px, 34vw);
+      max-height: min(48vh, 420px); z-index: 35;
+      background: rgba(6,14,28,.9); border: 2px solid #3de0ff;
+      box-shadow: 0 0 0 1px #ff2bd6, 0 12px 40px rgba(0,0,0,.45);
+      color: #e8f7ff; padding: 12px; font-family: ui-monospace, monospace; overflow: auto;
+    }
+    #school-kill-board h2 {
+      margin: 0 0 4px; font-size: 20px; color: #3de0ff;
+      text-shadow: 2px 0 #ff2bd6, -1px 0 #3de0ff;
+    }
+    #school-kill-board .sub { margin: 0 0 8px; font-size: 12px; opacity: .7; }
+    #school-kill-board ol { margin: 0; padding: 0; }
+    #school-kill-board li {
+      display: flex; justify-content: space-between; gap: 8px; padding: 6px 0;
+      border-bottom: 1px solid rgba(61,224,255,.15); list-style: none; font-size: 15px;
+    }
+  `;
+  document.head.appendChild(boardStyle);
+  const board = document.createElement("aside");
+  board.id = "school-kill-board";
+  board.innerHTML = `<h2>KILL BOARD</h2><p class="sub">Live · auto updates</p><ol id="school-kill-list"><li>Loading…</li></ol>`;
+  document.body.appendChild(board);
+  async function refreshKills() {
+    const list = document.getElementById("school-kill-list");
+    if (!list) return;
+    try {
+      const res = await fetch("/api/fortnite/leaderboard", { credentials: "include" });
+      const data = await res.json();
+      const leaders = data.leaders || [];
+      list.innerHTML = leaders.length
+        ? leaders
+            .slice(0, 12)
+            .map(
+              (l, i) =>
+                `<li><span>${i === 0 ? "🏆" : i + 1 + "."} ${l.username}</span><span>${l.kills} K</span></li>`,
+            )
+            .join("")
+        : "<li>No kills yet.</li>";
+    } catch {
+      list.innerHTML = "<li>Hub login required</li>";
+    }
+  }
+  refreshKills();
+  setInterval(refreshKills, 4000);
+
   const style = document.createElement("style");
   style.textContent = `
     #school-touch {
