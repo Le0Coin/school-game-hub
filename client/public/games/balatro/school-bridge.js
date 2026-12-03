@@ -1,38 +1,44 @@
 /**
- * School hub bridge for Open Poker (Balatro clone).
- * Score = ante * 10000 + money. Polls the game snapshot API.
+ * School hub bridge — Krillion-style SCHOOL BOARD + ante high scores.
+ * #1 on this board awards 1 trophy (same rule as Krillion).
  */
 (function () {
   const style = document.createElement("style");
   style.textContent = `
     #school-board {
-      position: fixed; top: 12px; right: 12px; width: min(240px, 30vw);
-      max-height: min(46vh, 420px); z-index: 9999; pointer-events: auto;
-      background: rgba(28, 16, 12, 0.92); border: 3px solid #c47a3a;
-      box-shadow: 0 0 0 2px #1a0e08, 0 10px 28px rgba(0,0,0,.55);
-      color: #ffe7a8; font-family: ui-monospace, monospace;
-      padding: 10px; display: flex; flex-direction: column; gap: 6px;
-      overflow: auto; border-radius: 10px;
+      position: fixed; top: 96px; right: 12px; bottom: 120px; width: min(260px, 30vw);
+      z-index: 90; pointer-events: auto;
+      background: rgba(6, 14, 28, 0.88); border: 2px solid #3de0ff;
+      box-shadow: 0 0 0 1px #ff2bd6, 0 12px 40px rgba(0,0,0,.45);
+      color: #e8f7ff; font-family: VT323, ui-monospace, monospace;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+      backdrop-filter: blur(6px);
+    }
+    @media (max-width: 720px) {
+      #school-board { width: min(42vw, 200px); top: 64px; bottom: 110px; right: 8px; }
     }
     #school-board h2 {
-      margin: 0; font-size: 16px; letter-spacing: 0.06em; color: #ff9f43;
-      text-transform: uppercase;
+      margin: 0; font-size: 22px; letter-spacing: 0.04em; color: #3de0ff;
+      text-shadow: 2px 0 #ff2bd6, -1px 0 #3de0ff;
     }
-    #school-board .sub { margin: 0; font-size: 11px; opacity: 0.75; }
-    #school-board ol { margin: 0; padding: 0; list-style: none; }
+    #school-board .sub { font-size: 13px; opacity: 0.75; margin: 0; }
+    #school-board ol { margin: 0; padding: 0; list-style: none; overflow: auto; flex: 1; }
     #school-board li {
       display: flex; justify-content: space-between; gap: 8px;
-      padding: 5px 2px; border-bottom: 1px solid rgba(196,122,58,.25); font-size: 13px;
+      padding: 6px 4px; border-bottom: 1px solid rgba(61,224,255,.15);
+      font-size: 16px;
     }
+    #school-board li .rank { color: #ffd166; min-width: 1.5em; display: inline-block; }
+    #school-board .empty { opacity: 0.6; font-size: 14px; }
   `;
   document.head.appendChild(style);
 
   const panel = document.createElement("aside");
   panel.id = "school-board";
   panel.innerHTML = `
-    <h2>School Board</h2>
-    <p class="sub">Best ante · auto updates</p>
-    <ol id="school-board-list"><li>Loading…</li></ol>
+    <h2>SCHOOL BOARD</h2>
+    <p class="sub">Live high scores · auto updates</p>
+    <ol id="school-board-list"><li class="empty">Loading…</li></ol>
   `;
   document.body.appendChild(panel);
 
@@ -57,20 +63,20 @@
       const data = await res.json();
       const leaders = data.leaders || [];
       if (!leaders.length) {
-        list.innerHTML = "<li>No runs yet — clear a blind.</li>";
+        list.innerHTML = `<li class="empty">No scores yet — clear a blind.</li>`;
         return;
       }
       list.innerHTML = leaders
-        .slice(0, 12)
+        .slice(0, 15)
         .map(
           (l, i) =>
-            `<li><span>${i === 0 ? "🏆" : i + 1 + "."} ${escapeHtml(l.username)}</span><span>${formatScore(
-              l.score,
-            )}</span></li>`,
+            `<li><span><span class="rank">${i === 0 ? "🏆" : i + 1 + "."}</span> ${escapeHtml(
+              l.username,
+            )}</span><span>${formatScore(l.score)}</span></li>`,
         )
         .join("");
     } catch {
-      list.innerHTML = "<li>Hub login required</li>";
+      list.innerHTML = `<li class="empty">Sign in via the hub to see the board.</li>`;
     }
   }
 
@@ -112,8 +118,9 @@
     if (score > 0) submit(score);
   }
 
+  // Inject script tag if missing
   refresh();
   setInterval(check, 4000);
   setInterval(refresh, 4000);
-  console.info("[school-bridge] Open Poker board + auto-submit ready");
+  console.info("[school-bridge] Balatro SCHOOL BOARD ready (Krillion-style)");
 })();
