@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "School Game Hub — Polytrack, Krillion, Open Poker Balatro clone",
+  "description": "School Game Hub — Polytrack, Krillion, Scratch Balatro remake",
   "scripts": {
     "dev": "concurrently -k -n server,client -c green,cyan \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "tsx watch server/index.ts",

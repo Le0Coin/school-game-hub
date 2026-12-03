@@ -3,8 +3,8 @@
 Private school games hub with accounts, a shared gate password, trophies, and three real games:
 
 1. **Polytrack** — unofficial reupload of [Kodub’s PolyTrack](https://www.kodub.com/apps/polytrack) (non-commercial, with credit; see `client/public/games/polytrack/ATTRIBUTION.txt`)
-2. **Krillion** — [OpenKrillion](https://github.com/VulcanEon/openkrillion.com-service) endless practice (MIT), unlimited runs
-3. **Balatro** — [Open Poker](https://github.com/papiguy/open-poker) open-source Balatro clone (MIT). Best ante wins a trophy.
+2. **Krillion** — [OpenKrillion](https://github.com/VulcanEon/openkrillion.com-service) endless practice (MIT). Every prompt has **200–600+** answers across Plankton → One in a Krillion rarities.
+3. **Balatro** — [Balatro Scratch](https://scratch.mit.edu/projects/1208252788) by notchisboss1000 (via TurboWarp). Best ante wins a trophy.
 
 ## Quick start
 
@@ -31,4 +31,4 @@ npm run tunnel
 
 - PolyTrack © Kodub — hosted under their Mods and Reuploads terms
 - Krillion endless practice — OpenKrillion contributors (MIT)
-- Open Poker — open-source Balatro clone (MIT). Not affiliated with LocalThunk / Playstack / Balatro.
+- Balatro Scratch — fan remake by notchisboss1000 on Scratch / TurboWarp. Not affiliated with LocalThunk / Playstack.

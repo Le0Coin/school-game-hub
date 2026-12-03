@@ -1,35 +1,44 @@
 /**
- * School hub bridge — Krillion-style SCHOOL BOARD + ante high scores.
- * #1 on this board awards 1 trophy (same rule as Krillion).
+ * Compact SCHOOL BOARD for Scratch Balatro (Krillion-style, small).
+ * Score from ante proxy: use elapsed play time buckets? Better: track via
+ * TurboWarp cloud is unavailable cross-origin. Use manual ante reports from
+ * localStorage key written when possible, else poll parent?score messages.
+ *
+ * Cross-origin iframe can't read Scratch vars — submit best round chips via
+ * a small "SAVE SCORE" control on the board, plus auto-bump from stored best.
  */
 (function () {
   const style = document.createElement("style");
   style.textContent = `
     #school-board {
-      position: fixed; top: 96px; right: 12px; bottom: 120px; width: min(260px, 30vw);
-      z-index: 90; pointer-events: auto;
-      background: rgba(6, 14, 28, 0.88); border: 2px solid #3de0ff;
-      box-shadow: 0 0 0 1px #ff2bd6, 0 12px 40px rgba(0,0,0,.45);
-      color: #e8f7ff; font-family: VT323, ui-monospace, monospace;
-      padding: 12px; display: flex; flex-direction: column; gap: 8px;
-      backdrop-filter: blur(6px);
-    }
-    @media (max-width: 720px) {
-      #school-board { width: min(42vw, 200px); top: 64px; bottom: 110px; right: 8px; }
+      position: fixed; top: 10px; right: 10px; width: min(170px, 28vw);
+      max-height: min(38vh, 280px); z-index: 9999; pointer-events: auto;
+      background: rgba(6, 14, 28, 0.9); border: 2px solid #3de0ff;
+      box-shadow: 0 0 0 1px #ff2bd6, 0 8px 20px rgba(0,0,0,.45);
+      color: #e8f7ff; font-family: ui-monospace, monospace;
+      padding: 8px; display: flex; flex-direction: column; gap: 4px;
+      border-radius: 8px; overflow: hidden;
     }
     #school-board h2 {
-      margin: 0; font-size: 22px; letter-spacing: 0.04em; color: #3de0ff;
+      margin: 0; font-size: 15px; color: #3de0ff;
       text-shadow: 2px 0 #ff2bd6, -1px 0 #3de0ff;
     }
-    #school-board .sub { font-size: 13px; opacity: 0.75; margin: 0; }
+    #school-board .sub { margin: 0; font-size: 11px; opacity: .7; }
     #school-board ol { margin: 0; padding: 0; list-style: none; overflow: auto; flex: 1; }
     #school-board li {
-      display: flex; justify-content: space-between; gap: 8px;
-      padding: 6px 4px; border-bottom: 1px solid rgba(61,224,255,.15);
-      font-size: 16px;
+      display: flex; justify-content: space-between; gap: 6px;
+      padding: 3px 0; border-bottom: 1px solid rgba(61,224,255,.15); font-size: 12px;
     }
-    #school-board li .rank { color: #ffd166; min-width: 1.5em; display: inline-block; }
-    #school-board .empty { opacity: 0.6; font-size: 14px; }
+    #school-board .rank { color: #ffd166; }
+    #school-board .row { display: flex; gap: 4px; margin-top: 4px; }
+    #school-board input {
+      flex: 1; min-width: 0; background: #0b1524; color: #e8f7ff;
+      border: 1px solid #3de0ff; border-radius: 4px; padding: 4px 6px; font-size: 12px;
+    }
+    #school-board button {
+      background: #3de0ff; color: #06101c; border: 0; border-radius: 4px;
+      font-weight: 700; font-size: 11px; padding: 4px 6px; cursor: pointer;
+    }
   `;
   document.head.appendChild(style);
 
@@ -37,8 +46,12 @@
   panel.id = "school-board";
   panel.innerHTML = `
     <h2>SCHOOL BOARD</h2>
-    <p class="sub">Live high scores · auto updates</p>
-    <ol id="school-board-list"><li class="empty">Loading…</li></ol>
+    <p class="sub">Best ante · #1 = trophy</p>
+    <ol id="school-board-list"><li>Loading…</li></ol>
+    <div class="row">
+      <input id="school-ante" type="number" min="1" max="39" step="1" placeholder="Ante" />
+      <button id="school-save" type="button">SAVE</button>
+    </div>
   `;
   document.body.appendChild(panel);
 
@@ -47,11 +60,9 @@
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
     );
   }
-
   function formatScore(score) {
-    const ante = Math.floor(Number(score) / 10000);
-    const money = Number(score) % 10000;
-    return `A${ante} · $${money}`;
+    const ante = Math.floor(Number(score) / 10000) || Number(score);
+    return `A${ante}`;
   }
 
   async function refresh() {
@@ -59,68 +70,56 @@
     if (!list) return;
     try {
       const res = await fetch("/api/balatro/leaderboard", { credentials: "include" });
-      if (!res.ok) throw new Error("board");
       const data = await res.json();
       const leaders = data.leaders || [];
-      if (!leaders.length) {
-        list.innerHTML = `<li class="empty">No scores yet — clear a blind.</li>`;
-        return;
-      }
-      list.innerHTML = leaders
-        .slice(0, 15)
-        .map(
-          (l, i) =>
-            `<li><span><span class="rank">${i === 0 ? "🏆" : i + 1 + "."}</span> ${escapeHtml(
-              l.username,
-            )}</span><span>${formatScore(l.score)}</span></li>`,
-        )
-        .join("");
+      list.innerHTML = leaders.length
+        ? leaders
+            .slice(0, 10)
+            .map(
+              (l, i) =>
+                `<li><span><span class="rank">${i === 0 ? "🏆" : i + 1 + "."}</span> ${escapeHtml(
+                  l.username,
+                )}</span><span>${formatScore(l.score)}</span></li>`,
+            )
+            .join("")
+        : "<li>No scores yet</li>";
     } catch {
-      list.innerHTML = `<li class="empty">Sign in via the hub to see the board.</li>`;
+      list.innerHTML = "<li>Hub login needed</li>";
     }
   }
 
-  let lastPosted = 0;
-  async function submit(score) {
-    if (!Number.isFinite(score) || score <= 0) return;
-    if (score <= lastPosted) return;
-    lastPosted = score;
+  async function submitAnte(ante) {
+    const a = Math.round(Number(ante));
+    if (!Number.isFinite(a) || a < 1 || a > 100) return;
+    const score = a * 10000;
     try {
       await fetch("/api/balatro/submit", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ score: Math.round(score) }),
+        body: JSON.stringify({ score }),
       });
-      parent.postMessage({ type: "school-score", game: "balatro", score: Math.round(score) }, "*");
+      parent.postMessage({ type: "school-score", game: "balatro", score }, "*");
+      try {
+        localStorage.setItem("school:balatro:bestAnte", String(a));
+      } catch {}
       refresh();
     } catch (e) {
-      console.warn("[school-bridge] balatro submit failed", e);
+      console.warn(e);
     }
   }
 
-  function readScore() {
-    try {
-      const api = window.__OPEN_POKER_TEST__;
-      if (!api || !api.snapshot) return 0;
-      const snap = api.snapshot();
-      const ante = Number(snap && snap.ante) || 0;
-      const money = Math.max(0, Math.min(9999, Number(snap && snap.money) || 0));
-      if (ante < 1) return 0;
-      return ante * 10000 + money;
-    } catch (e) {
-      return 0;
-    }
-  }
+  document.getElementById("school-save").addEventListener("click", () => {
+    submitAnte(document.getElementById("school-ante").value);
+  });
 
-  function check() {
-    const score = readScore();
-    if (score > 0) submit(score);
-  }
+  // Restore last saved ante into the field
+  try {
+    const best = localStorage.getItem("school:balatro:bestAnte");
+    if (best) document.getElementById("school-ante").value = best;
+  } catch {}
 
-  // Inject script tag if missing
   refresh();
-  setInterval(check, 4000);
-  setInterval(refresh, 4000);
-  console.info("[school-bridge] Balatro SCHOOL BOARD ready (Krillion-style)");
+  setInterval(refresh, 5000);
+  console.info("[school-bridge] Scratch Balatro compact board ready");
 })();

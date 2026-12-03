@@ -1,3 +1,3 @@
-Open Poker — MIT Balatro-style browser clone
-https://github.com/papiguy/open-poker
-Not affiliated with LocalThunk / Playstack. Real Balatro assets cannot be redistributed.
+Balatro Scratch remake by notchisboss1000 (Scratch project 1208252788)
+Played via TurboWarp: https://turbowarp.org/1208252788
+Original Balatro by LocalThunk / Playstack — this is an unofficial fan remake.

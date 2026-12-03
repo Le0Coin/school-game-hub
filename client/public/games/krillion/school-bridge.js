@@ -5,19 +5,19 @@
   const style = document.createElement("style");
   style.textContent = `
     #school-board {
-      position: fixed; top: 72px; right: 12px; bottom: 96px; width: min(280px, 34vw);
-      z-index: 30; pointer-events: auto;
+      position: fixed; top: 70px; right: 10px; width: min(180px, 28vw);
+      max-height: min(42vh, 320px); z-index: 30; pointer-events: auto;
       background: rgba(6, 14, 28, 0.88); border: 2px solid #3de0ff;
-      box-shadow: 0 0 0 1px #ff2bd6, 0 12px 40px rgba(0,0,0,.45);
+      box-shadow: 0 0 0 1px #ff2bd6, 0 8px 24px rgba(0,0,0,.45);
       color: #e8f7ff; font-family: VT323, ui-monospace, monospace;
-      padding: 12px; display: flex; flex-direction: column; gap: 8px;
-      backdrop-filter: blur(6px);
+      padding: 8px; display: flex; flex-direction: column; gap: 4px;
+      backdrop-filter: blur(6px); overflow: hidden;
     }
     @media (max-width: 720px) {
-      #school-board { width: min(42vw, 200px); top: 64px; bottom: 110px; right: 8px; }
+      #school-board { width: min(150px, 32vw); top: 58px; right: 6px; max-height: 36vh; }
     }
     #school-board h2 {
-      margin: 0; font-size: 22px; letter-spacing: 0.04em; color: #3de0ff;
+      margin: 0; font-size: 13px; letter-spacing: 0.04em; color: #3de0ff;
       text-shadow: 2px 0 #ff2bd6, -1px 0 #3de0ff;
     }
     #school-board .sub { font-size: 13px; opacity: 0.75; margin: 0; }
@@ -25,7 +25,7 @@
     #school-board li {
       display: flex; justify-content: space-between; gap: 8px;
       padding: 6px 4px; border-bottom: 1px solid rgba(61,224,255,.15);
-      font-size: 16px;
+      font-size: 13px;
     }
     #school-board li .rank { color: #ffd166; min-width: 1.5em; }
     #school-board .empty { opacity: 0.6; font-size: 14px; }
@@ -36,7 +36,7 @@
   panel.id = "school-board";
   panel.innerHTML = `
     <h2>SCHOOL BOARD</h2>
-    <p class="sub">Live high scores · auto updates</p>
+    <p class="sub">Live · auto updates</p>
     <ol id="school-board-list"><li class="empty">Loading…</li></ol>
   `;
   document.body.appendChild(panel);

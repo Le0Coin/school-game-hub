@@ -139,12 +139,12 @@ app.get("/api/hub", requireAuth, requireGate, (_req, res) => {
       {
         id: "kirilion",
         name: "Krillion",
-        blurb: "OpenKrillion endless dive. Unlimited practice. Best score trophy.",
+        blurb: "OpenKrillion endless dive — hundreds of answers per prompt, full rarity ladder. Best score trophy.",
       },
       {
         id: "balatro",
         name: "Balatro",
-        blurb: "Open Poker — Balatro clone with felt table, blinds, jokers & shop.",
+        blurb: "Scratch Balatro remake (TurboWarp) · best ante trophy.",
       },
     ],
     trophies: trophyLeaderboard(),

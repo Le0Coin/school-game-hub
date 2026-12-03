@@ -35,13 +35,19 @@ export function createEngine({ storage, statistics = null, now = Date.now, rando
       const raw = storage?.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.version === '2026-10-22.1' && Array.isArray(parsed.queue) && parsed.runs && Number.isInteger(parsed.number)) {
-          // Append-only bank upgrade: keep in-progress dives and scores, and add
-          // new categories to the unplayed queue without reusing old questions.
-          parsed.queue = [...new Set([...parsed.queue, ...BANK.slice(21).map(p => p.id)])];
-          parsed.version = BANK_VERSION;
+        if (Array.isArray(parsed.queue) && parsed.runs && Number.isInteger(parsed.number)) {
+          const known = new Set(BANK.map(p => p.id));
+          if (parsed.version !== BANK_VERSION) {
+            // Keep dive history; refresh queue with new open-bank IDs and drop removed ones.
+            parsed.queue = [...new Set([
+              ...parsed.queue.filter(id => known.has(id)),
+              ...BANK.map(p => p.id),
+            ])];
+            parsed.version = BANK_VERSION;
+          }
+          parsed.queue = parsed.queue.filter(id => known.has(id));
+          memory = parsed;
         }
-        if (parsed.version === BANK_VERSION && Array.isArray(parsed.queue) && parsed.runs && Number.isInteger(parsed.number)) memory = parsed;
       }
     } catch { persistent = false; }
     return memory;
