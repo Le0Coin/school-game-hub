@@ -9,21 +9,29 @@ export function readSession(req: Request): string | undefined {
   return typeof raw === "string" ? raw : undefined;
 }
 
-export function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
-  const user = getSessionUser(readSession(req));
-  if (!user) {
-    res.status(401).json({ error: "Sign in first" });
-    return;
+export async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    const user = await getSessionUser(readSession(req));
+    if (!user) {
+      res.status(401).json({ error: "Sign in first" });
+      return;
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-  req.user = user;
-  next();
 }
 
-export function requireGate(req: AuthedRequest, res: Response, next: NextFunction) {
-  if (!sessionGateOk(readSession(req))) {
-    res.status(403).json({ error: "Enter the school gate password" });
-    return;
+export async function requireGate(req: AuthedRequest, res: Response, next: NextFunction) {
+  try {
+    if (!(await sessionGateOk(readSession(req)))) {
+      res.status(403).json({ error: "Enter the school gate password" });
+      return;
+    }
+    req.gateOk = true;
+    next();
+  } catch (err) {
+    next(err);
   }
-  req.gateOk = true;
-  next();
 }

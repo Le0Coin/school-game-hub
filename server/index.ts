@@ -10,6 +10,7 @@ import {
   destroySession,
   getSessionUser,
   getUserByUsername,
+  initDb,
   POLY_TRACKS,
   polyLeaderboard,
   polyBestForUser,
@@ -20,7 +21,6 @@ import {
   kirilionLeaderboard,
   balatroLeaderboard,
   submitBalatro,
-  syncPasswordFile,
   polyLeaderboardNative,
   userTrophyCount,
   sessionGateOk,
@@ -59,215 +59,287 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true, name: "School Game Hub" });
 });
 
-app.get("/api/me", (req, res) => {
-  const token = readSession(req);
-  const user = getSessionUser(token);
-  const gate = sessionGateOk(token);
-  if (!user) {
-    res.json({ user: null, gate: false });
-    return;
+app.get("/api/me", async (req, res, next) => {
+  try {
+    const token = readSession(req);
+    const user = await getSessionUser(token);
+    const gate = await sessionGateOk(token);
+    if (!user) {
+      res.json({ user: null, gate: false });
+      return;
+    }
+    res.json({ user: { id: user.id, username: user.username }, gate });
+  } catch (err) {
+    next(err);
   }
-  res.json({ user: { id: user.id, username: user.username }, gate });
 });
 
-app.post("/api/register", (req, res) => {
-  const username = String(req.body?.username || "").trim();
-  const password = String(req.body?.password || "");
-  if (username.length < 2 || username.length > 20) {
-    res.status(400).json({ error: "Username must be 2–20 characters" });
-    return;
-  }
-  if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-    res.status(400).json({ error: "Letters, numbers, underscore only" });
-    return;
-  }
-  if (password.length < 3 || password.length > 64) {
-    res.status(400).json({ error: "Password must be 3–64 characters" });
-    return;
-  }
-  if (getUserByUsername(username)) {
-    res.status(409).json({ error: "Username already taken" });
-    return;
-  }
+app.post("/api/register", async (req, res, next) => {
   try {
-    const user = createUser(username, password);
-    const token = createSession(user.id);
+    const username = String(req.body?.username || "").trim();
+    const password = String(req.body?.password || "");
+    if (username.length < 2 || username.length > 20) {
+      res.status(400).json({ error: "Username must be 2–20 characters" });
+      return;
+    }
+    if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+      res.status(400).json({ error: "Letters, numbers, underscore only" });
+      return;
+    }
+    if (password.length < 3 || password.length > 64) {
+      res.status(400).json({ error: "Password must be 3–64 characters" });
+      return;
+    }
+    if (await getUserByUsername(username)) {
+      res.status(409).json({ error: "Username already taken" });
+      return;
+    }
+    const user = await createUser(username, password);
+    const token = await createSession(user.id);
     setSession(res, token);
     res.json({ user: { id: user.id, username: user.username } });
-  } catch {
-    res.status(500).json({ error: "Could not create account" });
+  } catch (err) {
+    next(err);
   }
 });
 
-app.post("/api/login", (req, res) => {
-  const username = String(req.body?.username || "").trim();
-  const password = String(req.body?.password || "");
-  const user = getUserByUsername(username);
-  if (!user || !verifyPassword(password, user.password)) {
-    res.status(401).json({ error: "Wrong username or password" });
-    return;
+app.post("/api/login", async (req, res, next) => {
+  try {
+    const username = String(req.body?.username || "").trim();
+    const password = String(req.body?.password || "");
+    const user = await getUserByUsername(username);
+    if (!user || !verifyPassword(password, user.password)) {
+      res.status(401).json({ error: "Wrong username or password" });
+      return;
+    }
+    if (!isHashedPassword(user.password)) {
+      await updateUserPasswordHash(user.id, hashPassword(password));
+    }
+    const token = await createSession(user.id);
+    setSession(res, token);
+    res.json({ user: { id: user.id, username: user.username } });
+  } catch (err) {
+    next(err);
   }
-  if (!isHashedPassword(user.password)) {
-    updateUserPasswordHash(user.id, hashPassword(password));
-  }
-  const token = createSession(user.id);
-  setSession(res, token);
-  res.json({ user: { id: user.id, username: user.username } });
 });
 
-app.post("/api/logout", (req, res) => {
-  const token = readSession(req);
-  if (token) destroySession(token);
-  res.clearCookie(SESSION_COOKIE);
-  res.json({ ok: true });
+app.post("/api/logout", async (req, res, next) => {
+  try {
+    const token = readSession(req);
+    if (token) await destroySession(token);
+    res.clearCookie(SESSION_COOKIE);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
 });
 
-app.post("/api/gate", requireAuth, (req, res) => {
-  const password = String(req.body?.password || "");
-  if (!GATE_PASSWORD) {
-    res.status(503).json({
-      error: "Gate password is not configured. Set the GATE_PASSWORD secret for this app.",
+app.post("/api/gate", requireAuth, async (req, res, next) => {
+  try {
+    const password = String(req.body?.password || "");
+    if (!GATE_PASSWORD) {
+      res.status(503).json({
+        error: "Gate password is not configured. Set the GATE_PASSWORD secret for this app.",
+      });
+      return;
+    }
+    if (password !== GATE_PASSWORD) {
+      res.status(401).json({ error: "Wrong gate password" });
+      return;
+    }
+    await setSessionGate(readSession(req), true);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/hub", requireAuth, requireGate, async (_req, res, next) => {
+  try {
+    res.json({
+      games: [
+        {
+          id: "polytrack",
+          name: "Polytrack",
+          blurb: "Unofficial Kodub PolyTrack reupload. Race, editor, school board.",
+        },
+        {
+          id: "kirilion",
+          name: "Krillion",
+          blurb:
+            "OpenKrillion endless dive — hundreds of answers per prompt, full rarity ladder. Best score trophy.",
+        },
+        {
+          id: "balatro",
+          name: "Balatro",
+          blurb: "Scratch Balatro remake · runs locally on this hub · best ante trophy.",
+        },
+      ],
+      trophies: await trophyLeaderboard(),
+      polyTrophies: await polyTrophies(),
     });
-    return;
+  } catch (err) {
+    next(err);
   }
-  if (password !== GATE_PASSWORD) {
-    res.status(401).json({ error: "Wrong gate password" });
-    return;
+});
+
+app.get("/api/poly/tracks", requireAuth, requireGate, async (req: AuthedRequest, res, next) => {
+  try {
+    const userId = req.user!.id;
+    const tracks = await Promise.all(
+      POLY_TRACKS.map(async (t) => ({
+        ...t,
+        bestMs: await polyBestForUser(userId, t.id),
+        leaders: await polyLeaderboard(t.id, 5),
+      })),
+    );
+    res.json({
+      tracks,
+      trophies: await polyTrophies(),
+    });
+  } catch (err) {
+    next(err);
   }
-  setSessionGate(readSession(req), true);
-  res.json({ ok: true });
 });
 
-app.get("/api/hub", requireAuth, requireGate, (_req, res) => {
-  res.json({
-    games: [
-      {
-        id: "polytrack",
-        name: "Polytrack",
-        blurb: "Unofficial Kodub PolyTrack reupload. Race, editor, school board.",
-      },
-      {
-        id: "kirilion",
-        name: "Krillion",
-        blurb: "OpenKrillion endless dive — hundreds of answers per prompt, full rarity ladder. Best score trophy.",
-      },
-      {
-        id: "balatro",
-        name: "Balatro",
-        blurb: "Scratch Balatro remake · runs locally on this hub · best ante trophy.",
-      },
-    ],
-    trophies: trophyLeaderboard(),
-    polyTrophies: polyTrophies(),
-  });
+app.get("/api/poly/leaderboard/:trackId", requireAuth, requireGate, async (req, res, next) => {
+  try {
+    res.json({ leaders: await polyLeaderboard(String(req.params.trackId), 25) });
+  } catch (err) {
+    next(err);
+  }
 });
 
-app.get("/api/poly/tracks", requireAuth, requireGate, (req: AuthedRequest, res) => {
-  const userId = req.user!.id;
-  res.json({
-    tracks: POLY_TRACKS.map((t) => ({
-      ...t,
-      bestMs: polyBestForUser(userId, t.id),
-      leaders: polyLeaderboard(t.id, 5),
-    })),
-    trophies: polyTrophies(),
-  });
-});
-
-app.get("/api/poly/leaderboard/:trackId", requireAuth, requireGate, (req, res) => {
-  res.json({ leaders: polyLeaderboard(String(req.params.trackId), 25) });
-});
-
-app.post("/api/poly/submit", requireAuth, requireGate, (req: AuthedRequest, res) => {
+app.post("/api/poly/submit", requireAuth, requireGate, async (req: AuthedRequest, res, next) => {
   try {
     const trackId = String(req.body?.trackId || "");
     const timeMs = Number(req.body?.timeMs);
-    submitPolyTime(req.user!.id, trackId, timeMs);
+    await submitPolyTime(req.user!.id, trackId, timeMs);
     res.json({
       ok: true,
-      leaders: polyLeaderboard(trackId, 10),
-      trophies: polyTrophies(),
-      trophyBoard: trophyLeaderboard(),
+      leaders: await polyLeaderboard(trackId, 10),
+      trophies: await polyTrophies(),
+      trophyBoard: await trophyLeaderboard(),
     });
   } catch (e) {
-    res.status(400).json({ error: e instanceof Error ? e.message : "Bad submit" });
+    if (e instanceof Error && /Unknown track|Invalid time/.test(e.message)) {
+      res.status(400).json({ error: e.message });
+      return;
+    }
+    next(e);
   }
 });
 
 /** PolyTrack-native school leaderboard (XHR bridge target). */
-app.get("/api/poly/v6/leaderboard", requireAuth, requireGate, (req: AuthedRequest, res) => {
-  const trackId = String(req.query.trackId || "");
-  const skip = Math.max(0, Number(req.query.skip) || 0);
-  const amount = Math.min(50, Math.max(1, Number(req.query.amount) || 10));
-  res.json(polyLeaderboardNative(trackId, skip, amount, req.user!.id));
+app.get("/api/poly/v6/leaderboard", requireAuth, requireGate, async (req: AuthedRequest, res, next) => {
+  try {
+    const trackId = String(req.query.trackId || "");
+    const skip = Math.max(0, Number(req.query.skip) || 0);
+    const amount = Math.min(50, Math.max(1, Number(req.query.amount) || 10));
+    res.json(await polyLeaderboardNative(trackId, skip, amount, req.user!.id));
+  } catch (err) {
+    next(err);
+  }
 });
 
-app.post("/api/poly/v6/leaderboard", requireAuth, requireGate, (req: AuthedRequest, res) => {
+app.post("/api/poly/v6/leaderboard", requireAuth, requireGate, async (req: AuthedRequest, res, next) => {
   try {
     const trackId = String(req.body?.trackId || "");
     const frames = Number(req.body?.frames);
-    // frames are milliseconds in PolyTrack 0.6
-    submitPolyTime(req.user!.id, trackId, frames);
-    const board = polyLeaderboardNative(trackId, 0, 100);
+    await submitPolyTime(req.user!.id, trackId, frames);
+    const board = await polyLeaderboardNative(trackId, 0, 100);
     const pos =
       board.entries.findIndex((e) => e.userId === String(req.user!.id)) + 1 || board.total;
     res.json({ uploadId: Date.now(), previousPosition: 0, newPosition: pos });
   } catch (e) {
-    res.status(400).json({ error: e instanceof Error ? e.message : "Bad submit" });
+    if (e instanceof Error && /Unknown track|Invalid time/.test(e.message)) {
+      res.status(400).json({ error: e.message });
+      return;
+    }
+    next(e);
   }
 });
 
-app.get("/api/poly/v6/leaderboardUserEntry", requireAuth, requireGate, (req: AuthedRequest, res) => {
-  const trackId = String(req.query.trackId || "");
-  const best = polyBestForUser(req.user!.id, trackId);
-  if (best == null) {
-    res.json(null);
-    return;
-  }
-  const board = polyLeaderboardNative(trackId, 0, 500);
-  const entry = board.entries.find((e) => e.userId === String(req.user!.id)) || null;
-  res.json(entry);
-});
+app.get(
+  "/api/poly/v6/leaderboardUserEntry",
+  requireAuth,
+  requireGate,
+  async (req: AuthedRequest, res, next) => {
+    try {
+      const trackId = String(req.query.trackId || "");
+      const best = await polyBestForUser(req.user!.id, trackId);
+      if (best == null) {
+        res.json(null);
+        return;
+      }
+      const board = await polyLeaderboardNative(trackId, 0, 500);
+      const entry = board.entries.find((e) => e.userId === String(req.user!.id)) || null;
+      res.json(entry);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
-app.get("/api/me/trophies", requireAuth, requireGate, (req: AuthedRequest, res) => {
-  res.json({
-    trophies: userTrophyCount(req.user!.id),
-    board: trophyLeaderboard(),
-    poly: polyTrophies(),
-  });
-});
-
-app.get("/api/kirilion/leaderboard", requireAuth, requireGate, (_req, res) => {
-  res.json({ leaders: kirilionLeaderboard(25) });
-});
-
-app.post("/api/kirilion/submit", requireAuth, requireGate, (req: AuthedRequest, res) => {
+app.get("/api/me/trophies", requireAuth, requireGate, async (req: AuthedRequest, res, next) => {
   try {
-    submitKirilion(req.user!.id, Number(req.body?.score));
+    res.json({
+      trophies: await userTrophyCount(req.user!.id),
+      board: await trophyLeaderboard(),
+      poly: await polyTrophies(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get("/api/kirilion/leaderboard", requireAuth, requireGate, async (_req, res, next) => {
+  try {
+    res.json({ leaders: await kirilionLeaderboard(25) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/kirilion/submit", requireAuth, requireGate, async (req: AuthedRequest, res, next) => {
+  try {
+    await submitKirilion(req.user!.id, Number(req.body?.score));
     res.json({
       ok: true,
-      leaders: kirilionLeaderboard(15),
-      trophyBoard: trophyLeaderboard(),
+      leaders: await kirilionLeaderboard(15),
+      trophyBoard: await trophyLeaderboard(),
     });
   } catch (e) {
-    res.status(400).json({ error: e instanceof Error ? e.message : "Bad submit" });
+    if (e instanceof Error && /Invalid score/.test(e.message)) {
+      res.status(400).json({ error: e.message });
+      return;
+    }
+    next(e);
   }
 });
 
-app.get("/api/balatro/leaderboard", requireAuth, requireGate, (_req, res) => {
-  res.json({ leaders: balatroLeaderboard(25) });
+app.get("/api/balatro/leaderboard", requireAuth, requireGate, async (_req, res, next) => {
+  try {
+    res.json({ leaders: await balatroLeaderboard(25) });
+  } catch (err) {
+    next(err);
+  }
 });
 
-app.post("/api/balatro/submit", requireAuth, requireGate, (req: AuthedRequest, res) => {
+app.post("/api/balatro/submit", requireAuth, requireGate, async (req: AuthedRequest, res, next) => {
   try {
-    submitBalatro(req.user!.id, Number(req.body?.score));
+    await submitBalatro(req.user!.id, Number(req.body?.score));
     res.json({
       ok: true,
-      leaders: balatroLeaderboard(15),
-      trophyBoard: trophyLeaderboard(),
+      leaders: await balatroLeaderboard(15),
+      trophyBoard: await trophyLeaderboard(),
     });
   } catch (e) {
-    res.status(400).json({ error: e instanceof Error ? e.message : "Bad submit" });
+    if (e instanceof Error && /Invalid score/.test(e.message)) {
+      res.status(400).json({ error: e.message });
+      return;
+    }
+    next(e);
   }
 });
 
@@ -327,8 +399,9 @@ if (fs.existsSync(clientDist)) {
   });
 }
 
+await initDb();
+
 httpServer.listen(PORT, "0.0.0.0", () => {
-  syncPasswordFile();
   const pack = ensureBalatroPack();
   console.log(`School Game Hub ready on local port ${PORT}`);
   console.log("Share from home without exposing your IP: npm run share");
@@ -339,5 +412,9 @@ httpServer.listen(PORT, "0.0.0.0", () => {
   } else {
     console.log("Gate password missing — set GATE_PASSWORD before unlocking games");
   }
-  console.log(pack ? `Balatro pack ready (${Math.round(fs.statSync(pack).size / 1e6)}MB)` : "Balatro pack MISSING");
+  console.log(
+    pack
+      ? `Balatro pack ready (${Math.round(fs.statSync(pack).size / 1e6)}MB)`
+      : "Balatro pack MISSING — using TurboWarp embed fallback",
+  );
 });

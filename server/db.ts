@@ -1,141 +1,91 @@
-import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { hashPassword } from "./passwords.js";
+import { ensureDb, sql, sqlOne } from "./sql.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.resolve(__dirname, "../data");
 fs.mkdirSync(dataDir, { recursive: true });
-
-const dbPath = path.join(dataDir, "school-hub.sqlite");
-export const db = new Database(dbPath);
-db.pragma("journal_mode = WAL");
-db.pragma("foreign_keys = ON");
-
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    password TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    gate_ok INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS poly_times (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    track_id TEXT NOT NULL,
-    time_ms INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS kirilion_scores (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    score INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS balatro_scores (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    score INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_poly_track_time ON poly_times(track_id, time_ms);
-  CREATE INDEX IF NOT EXISTS idx_kirilion_score ON kirilion_scores(score DESC);
-  CREATE INDEX IF NOT EXISTS idx_balatro_score ON balatro_scores(score DESC);
-`);
-
-try {
-  db.exec("ALTER TABLE sessions ADD COLUMN gate_ok INTEGER NOT NULL DEFAULT 0");
-} catch {
-  /* column already exists */
-}
-
 const passwordsPath = path.join(dataDir, "passwords.txt");
 
+export type User = { id: number; username: string; password: string };
 
-export function syncPasswordFile() {
-  // Usernames only — never write password material to disk.
-  const rows = db
-    .prepare("SELECT username, created_at FROM users ORDER BY username")
-    .all() as { username: string; created_at: string }[];
+export async function initDb() {
+  await ensureDb();
+  await syncPasswordFile();
+}
+
+export async function syncPasswordFile() {
+  if (process.env.CURSOR_APP_ID) return;
+  const rows = await sql<{ username: string; created_at: string }>(
+    "SELECT username, created_at::text AS created_at FROM users ORDER BY username",
+  );
   const header =
-    "# School Hub account list (usernames only; passwords are hashed in SQLite)\n" +
+    "# School Hub account list (usernames only; passwords are hashed in the database)\n" +
     "# username | created_at\n";
   const body = rows.map((r) => `${r.username} | ${r.created_at}`).join("\n");
   fs.writeFileSync(passwordsPath, header + body + (rows.length ? "\n" : ""), "utf8");
 }
 
-export type User = { id: number; username: string; password: string };
-
-export function getUserByUsername(username: string): User | undefined {
-  return db
-    .prepare("SELECT id, username, password FROM users WHERE username = ? COLLATE NOCASE")
-    .get(username) as User | undefined;
-}
-
-export function getUserById(id: number): User | undefined {
-  return db.prepare("SELECT id, username, password FROM users WHERE id = ?").get(id) as
-    | User
-    | undefined;
-}
-
-export function createUser(username: string, password: string): User {
-  const info = db.prepare("INSERT INTO users (username, password) VALUES (?, ?)").run(
-    username.trim(),
-    hashPassword(password),
+export async function getUserByUsername(username: string): Promise<User | undefined> {
+  return sqlOne<User>(
+    "SELECT id, username, password FROM users WHERE LOWER(username) = LOWER($1)",
+    [username],
   );
-  syncPasswordFile();
-  return getUserById(Number(info.lastInsertRowid))!;
 }
 
-export function createSession(userId: number): string {
+export async function getUserById(id: number): Promise<User | undefined> {
+  return sqlOne<User>("SELECT id, username, password FROM users WHERE id = $1", [id]);
+}
+
+export async function createUser(username: string, password: string): Promise<User> {
+  const row = await sqlOne<User>(
+    `INSERT INTO users (username, password)
+     VALUES ($1, $2)
+     RETURNING id, username, password`,
+    [username.trim(), hashPassword(password)],
+  );
+  await syncPasswordFile();
+  return row!;
+}
+
+export async function createSession(userId: number): Promise<string> {
   const token = crypto.randomUUID();
-  db.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").run(token, userId);
+  await sql("INSERT INTO sessions (token, user_id) VALUES ($1, $2)", [token, userId]);
   return token;
 }
 
-export function getSessionUser(token: string | undefined): User | undefined {
+export async function getSessionUser(token: string | undefined): Promise<User | undefined> {
   if (!token) return undefined;
-  const row = db
-    .prepare(
-      `SELECT u.id, u.username, u.password
-       FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token = ?`,
-    )
-    .get(token) as User | undefined;
-  return row;
+  return sqlOne<User>(
+    `SELECT u.id, u.username, u.password
+     FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token = $1`,
+    [token],
+  );
 }
 
-export function destroySession(token: string) {
-  db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+export async function destroySession(token: string) {
+  await sql("DELETE FROM sessions WHERE token = $1", [token]);
 }
 
-export function sessionGateOk(token: string | undefined): boolean {
+export async function sessionGateOk(token: string | undefined): Promise<boolean> {
   if (!token) return false;
-  const row = db.prepare("SELECT gate_ok FROM sessions WHERE token = ?").get(token) as
-    | { gate_ok: number }
-    | undefined;
+  const row = await sqlOne<{ gate_ok: boolean }>(
+    "SELECT gate_ok FROM sessions WHERE token = $1",
+    [token],
+  );
   return Boolean(row?.gate_ok);
 }
 
-export function setSessionGate(token: string | undefined, ok: boolean) {
+export async function setSessionGate(token: string | undefined, ok: boolean) {
   if (!token) return;
-  db.prepare("UPDATE sessions SET gate_ok = ? WHERE token = ?").run(ok ? 1 : 0, token);
+  await sql("UPDATE sessions SET gate_ok = $1 WHERE token = $2", [ok, token]);
 }
 
-export function updateUserPasswordHash(userId: number, passwordHash: string) {
-  db.prepare("UPDATE users SET password = ? WHERE id = ?").run(passwordHash, userId);
+export async function updateUserPasswordHash(userId: number, passwordHash: string) {
+  await sql("UPDATE users SET password = $1 WHERE id = $2", [passwordHash, userId]);
 }
 
 /** Official PolyTrack 0.6.3 track IDs (sha hashes from Kodub catalog). */
@@ -165,42 +115,39 @@ export function trackName(trackId: string) {
   return TRACK_NAME.get(trackId as (typeof POLY_TRACKS)[number]["id"]) || trackId.slice(0, 8);
 }
 
-export function submitPolyTime(userId: number, trackId: string, timeMs: number) {
-  // Official catalog tracks or other PolyTrack sha256 ids only — blocks junk track spam.
+export async function submitPolyTime(userId: number, trackId: string, timeMs: number) {
   if (!/^[a-f0-9]{64}$/i.test(trackId)) throw new Error("Unknown track");
   if (!Number.isFinite(timeMs) || timeMs < 500 || timeMs > 30 * 60 * 1000) {
     throw new Error("Invalid time");
   }
-  db.prepare("INSERT INTO poly_times (user_id, track_id, time_ms) VALUES (?, ?, ?)").run(
+  await sql("INSERT INTO poly_times (user_id, track_id, time_ms) VALUES ($1, $2, $3)", [
     userId,
     trackId,
     Math.round(timeMs),
-  );
+  ]);
 }
 
 /** PolyTrack-compatible leaderboard payload. frames == milliseconds. */
-export function polyLeaderboardNative(
+export async function polyLeaderboardNative(
   trackId: string,
   skip = 0,
   amount = 10,
   selfUserId?: number,
 ) {
-  const all = db
-    .prepare(
-      `SELECT u.id AS user_id, u.username, MIN(p.time_ms) AS time_ms, MIN(p.id) AS entry_id
-       FROM poly_times p JOIN users u ON u.id = p.user_id
-       WHERE p.track_id = ?
-       GROUP BY p.user_id
-       ORDER BY time_ms ASC`,
-    )
-    .all(trackId) as {
+  const all = await sql<{
     user_id: number;
     username: string;
     time_ms: number;
     entry_id: number;
-  }[];
+  }>(
+    `SELECT u.id AS user_id, u.username, MIN(p.time_ms)::int AS time_ms, MIN(p.id)::int AS entry_id
+     FROM poly_times p JOIN users u ON u.id = p.user_id
+     WHERE p.track_id = $1
+     GROUP BY u.id, u.username
+     ORDER BY time_ms ASC`,
+    [trackId],
+  );
   const rows = all.slice(skip, skip + amount);
-  // Default car style: 16 zero bytes, base64
   const carStyle = Buffer.alloc(16, 0).toString("base64");
   let userEntry: { position: number; frames: number; id: number } | null = null;
   if (selfUserId != null) {
@@ -229,54 +176,48 @@ export function polyLeaderboardNative(
   };
 }
 
-export function userTrophyCount(userId: number) {
-  const user = getUserById(userId);
+export async function userTrophyCount(userId: number) {
+  const user = await getUserById(userId);
   if (!user) return 0;
-  const board = trophyLeaderboard();
+  const board = await trophyLeaderboard();
   return board.find((b) => b.username.toLowerCase() === user.username.toLowerCase())?.trophies ?? 0;
 }
 
-export function polyLeaderboard(trackId: string, limit = 20) {
-  return db
-    .prepare(
-      `SELECT u.username, MIN(p.time_ms) AS time_ms
-       FROM poly_times p JOIN users u ON u.id = p.user_id
-       WHERE p.track_id = ?
-       GROUP BY p.user_id
-       ORDER BY time_ms ASC
-       LIMIT ?`,
-    )
-    .all(trackId, limit) as { username: string; time_ms: number }[];
+export async function polyLeaderboard(trackId: string, limit = 20) {
+  return sql<{ username: string; time_ms: number }>(
+    `SELECT u.username, MIN(p.time_ms)::int AS time_ms
+     FROM poly_times p JOIN users u ON u.id = p.user_id
+     WHERE p.track_id = $1
+     GROUP BY u.id, u.username
+     ORDER BY time_ms ASC
+     LIMIT $2`,
+    [trackId, limit],
+  );
 }
 
-export function polyBestForUser(userId: number, trackId: string): number | null {
-  const row = db
-    .prepare(
-      `SELECT MIN(time_ms) AS time_ms FROM poly_times WHERE user_id = ? AND track_id = ?`,
-    )
-    .get(userId, trackId) as { time_ms: number | null };
+export async function polyBestForUser(userId: number, trackId: string): Promise<number | null> {
+  const row = await sqlOne<{ time_ms: number | null }>(
+    `SELECT MIN(time_ms)::int AS time_ms FROM poly_times WHERE user_id = $1 AND track_id = $2`,
+    [userId, trackId],
+  );
   return row?.time_ms ?? null;
 }
 
 /** One trophy per track for the current record holder. */
-export function polyTrophies() {
+export async function polyTrophies() {
   const holders: { track_id: string; track_name: string; username: string; time_ms: number }[] =
     [];
-  // Any track that has times can award a trophy (official + community)
-  const trackIds = db
-    .prepare(`SELECT DISTINCT track_id FROM poly_times`)
-    .all() as { track_id: string }[];
+  const trackIds = await sql<{ track_id: string }>(`SELECT DISTINCT track_id FROM poly_times`);
   for (const { track_id } of trackIds) {
-    const row = db
-      .prepare(
-        `SELECT u.username, MIN(p.time_ms) AS time_ms
-         FROM poly_times p JOIN users u ON u.id = p.user_id
-         WHERE p.track_id = ?
-         GROUP BY p.user_id
-         ORDER BY time_ms ASC
-         LIMIT 1`,
-      )
-      .get(track_id) as { username: string; time_ms: number } | undefined;
+    const row = await sqlOne<{ username: string; time_ms: number }>(
+      `SELECT u.username, MIN(p.time_ms)::int AS time_ms
+       FROM poly_times p JOIN users u ON u.id = p.user_id
+       WHERE p.track_id = $1
+       GROUP BY u.id, u.username
+       ORDER BY time_ms ASC
+       LIMIT 1`,
+      [track_id],
+    );
     if (row) {
       holders.push({
         track_id,
@@ -289,33 +230,28 @@ export function polyTrophies() {
   return holders;
 }
 
-export function trophyLeaderboard() {
+export async function trophyLeaderboard() {
   const counts = new Map<string, number>();
-  for (const t of polyTrophies()) {
+  for (const t of await polyTrophies()) {
     counts.set(t.username, (counts.get(t.username) ?? 0) + 1);
   }
-  // Kirilion #1 trophy
-  const k = db
-    .prepare(
-      `SELECT u.username, MAX(k.score) AS score
-       FROM kirilion_scores k JOIN users u ON u.id = k.user_id
-       GROUP BY k.user_id
-       ORDER BY score DESC
-       LIMIT 1`,
-    )
-    .get() as { username: string; score: number } | undefined;
+
+  const k = await sqlOne<{ username: string; score: number }>(
+    `SELECT u.username, MAX(k.score)::int AS score
+     FROM kirilion_scores k JOIN users u ON u.id = k.user_id
+     GROUP BY u.id, u.username
+     ORDER BY score DESC
+     LIMIT 1`,
+  );
   if (k) counts.set(k.username, (counts.get(k.username) ?? 0) + 1);
 
-  // Balatro best-ante trophy
-  const b = db
-    .prepare(
-      `SELECT u.username, MAX(b.score) AS score
-       FROM balatro_scores b JOIN users u ON u.id = b.user_id
-       GROUP BY b.user_id
-       ORDER BY score DESC
-       LIMIT 1`,
-    )
-    .get() as { username: string; score: number } | undefined;
+  const b = await sqlOne<{ username: string; score: number }>(
+    `SELECT u.username, MAX(b.score)::int AS score
+     FROM balatro_scores b JOIN users u ON u.id = b.user_id
+     GROUP BY u.id, u.username
+     ORDER BY score DESC
+     LIMIT 1`,
+  );
   if (b && b.score > 0) counts.set(b.username, (counts.get(b.username) ?? 0) + 1);
 
   return [...counts.entries()]
@@ -323,46 +259,42 @@ export function trophyLeaderboard() {
     .sort((a, b) => b.trophies - a.trophies || a.username.localeCompare(b.username));
 }
 
-export function submitKirilion(userId: number, score: number) {
+export async function submitKirilion(userId: number, score: number) {
   if (!Number.isFinite(score) || score < 0 || score > 10_000_000) throw new Error("Invalid score");
-  db.prepare("INSERT INTO kirilion_scores (user_id, score) VALUES (?, ?)").run(
+  await sql("INSERT INTO kirilion_scores (user_id, score) VALUES ($1, $2)", [
     userId,
     Math.round(score),
+  ]);
+}
+
+export async function kirilionLeaderboard(limit = 20) {
+  return sql<{ username: string; score: number }>(
+    `SELECT u.username, MAX(k.score)::int AS score
+     FROM kirilion_scores k JOIN users u ON u.id = k.user_id
+     GROUP BY u.id, u.username
+     ORDER BY score DESC
+     LIMIT $1`,
+    [limit],
   );
 }
 
-export function kirilionLeaderboard(limit = 20) {
-  return db
-    .prepare(
-      `SELECT u.username, MAX(k.score) AS score
-       FROM kirilion_scores k JOIN users u ON u.id = k.user_id
-       GROUP BY k.user_id
-       ORDER BY score DESC
-       LIMIT ?`,
-    )
-    .all(limit) as { username: string; score: number }[];
-}
-
-export function submitBalatro(userId: number, score: number) {
+export async function submitBalatro(userId: number, score: number) {
   if (!Number.isFinite(score) || score < 0 || score > 1_000_000_000) {
     throw new Error("Invalid score");
   }
-  db.prepare("INSERT INTO balatro_scores (user_id, score) VALUES (?, ?)").run(
+  await sql("INSERT INTO balatro_scores (user_id, score) VALUES ($1, $2)", [
     userId,
     Math.round(score),
+  ]);
+}
+
+export async function balatroLeaderboard(limit = 20) {
+  return sql<{ username: string; score: number }>(
+    `SELECT u.username, MAX(b.score)::int AS score
+     FROM balatro_scores b JOIN users u ON u.id = b.user_id
+     GROUP BY u.id, u.username
+     ORDER BY score DESC
+     LIMIT $1`,
+    [limit],
   );
 }
-
-export function balatroLeaderboard(limit = 20) {
-  return db
-    .prepare(
-      `SELECT u.username, MAX(b.score) AS score
-       FROM balatro_scores b JOIN users u ON u.id = b.user_id
-       GROUP BY b.user_id
-       ORDER BY score DESC
-       LIMIT ?`,
-    )
-    .all(limit) as { username: string; score: number }[];
-}
-
-syncPasswordFile();
