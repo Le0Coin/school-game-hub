@@ -26,29 +26,31 @@ export function GateScreen() {
   }
 
   return (
-    <div className="min-h-screen px-5 py-10 flex flex-col justify-center">
+    <div className="min-h-screen hub-lanes px-5 py-10 flex flex-col justify-center">
       <div className="max-w-md mx-auto w-full">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--moss)]">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--ink-dim)]">
           Signed in as {user?.username}
         </p>
-        <h1 className="display text-4xl sm:text-5xl mt-2 text-[var(--moss-deep)] anim-rise">
+        <h1 className="display text-4xl sm:text-5xl mt-2 text-white anim-rise">
           School gate
         </h1>
-        <p className="mt-3 text-[var(--moss)] anim-rise anim-delay-1">
+        <p className="mt-3 text-[var(--ink-dim)] anim-rise anim-delay-1">
           Enter the shared opener password to unlock the games.
         </p>
 
         <form
           onSubmit={onSubmit}
-          className="mt-8 rounded-3xl bg-white/75 border border-[var(--line)] p-6 shadow-[var(--shadow)] anim-rise anim-delay-2"
+          className="mt-8 border border-[var(--line)] bg-[var(--panel)] backdrop-blur-md p-6 anim-rise anim-delay-2"
         >
-          <label className="block text-sm font-semibold mb-1">Gate password</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--ink-dim)] mb-1">
+            Gate password
+          </label>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-xl border border-[var(--line)] bg-white px-4 py-3 mb-4 outline-none focus:ring-2 focus:ring-[var(--amber)]"
-            placeholder="yes opener let me play"
+            className="w-full border border-[var(--line)] bg-[#070b14] px-4 py-3 mb-4 outline-none focus:border-[var(--lane)]"
+            placeholder="Shared opener"
             required
           />
           {error && (
@@ -56,7 +58,7 @@ export function GateScreen() {
           )}
           <button
             disabled={busy}
-            className="w-full rounded-xl bg-[var(--moss)] text-white font-bold py-3.5"
+            className="w-full bg-[var(--lane)] text-[#0a1208] font-bold uppercase tracking-wider py-3.5"
           >
             {busy ? "Checking…" : "Let me play"}
           </button>
@@ -64,7 +66,7 @@ export function GateScreen() {
 
         <button
           onClick={() => logout()}
-          className="mt-6 text-sm font-semibold text-[var(--moss)] underline"
+          className="mt-6 text-sm font-semibold text-[var(--ink-dim)] underline"
         >
           Sign out
         </button>

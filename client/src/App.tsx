@@ -27,8 +27,8 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen grid place-items-center">
-        <p className="display text-2xl text-[var(--moss)]">Loading hub…</p>
+      <div className="min-h-screen grid place-items-center bg-[var(--void)]">
+        <p className="display text-2xl text-[var(--lane)]">Loading hub…</p>
       </div>
     );
   }

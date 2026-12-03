@@ -1,19 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #13231c;
-  --paper: #f3efe4;
-  --foam: #d7f0e5;
-  --moss: #1f6f54;
-  --moss-deep: #0f3d2e;
-  --amber: #e6a23c;
-  --coral: #d95d39;
-  --sky: #4ea8a0;
-  --line: rgba(19, 35, 28, 0.12);
-  --shadow: 0 18px 50px rgba(15, 61, 46, 0.18);
-  font-family: "DM Sans", system-ui, sans-serif;
+  --ink: #e8eef8;
+  --ink-dim: #9aa8bd;
+  --void: #070b14;
+  --asphalt: #0e1524;
+  --lane: #c8f542;
+  --cyan: #3de0ff;
+  --coral: #ff4d6d;
+  --amber: #ffc857;
+  --panel: rgba(14, 21, 36, 0.72);
+  --line: rgba(232, 238, 248, 0.12);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  font-family: "Outfit", system-ui, sans-serif;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--void);
 }
 
 * {
@@ -29,10 +30,12 @@ body,
 
 body {
   background:
-    radial-gradient(1200px 600px at 10% -10%, #c8ebe0 0%, transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, #f6d9a8 0%, transparent 50%),
-    linear-gradient(160deg, #f7f3ea 0%, #e7f2ec 45%, #f3efe4 100%);
+    radial-gradient(900px 520px at 12% -8%, rgba(61, 224, 255, 0.18), transparent 55%),
+    radial-gradient(700px 480px at 92% 8%, rgba(200, 245, 66, 0.12), transparent 50%),
+    radial-gradient(600px 400px at 50% 100%, rgba(255, 77, 109, 0.1), transparent 55%),
+    linear-gradient(165deg, #070b14 0%, #10182a 48%, #0a101c 100%);
   background-attachment: fixed;
+  color: var(--ink);
 }
 
 button,
@@ -41,14 +44,27 @@ input {
 }
 
 .display {
-  font-family: "Archivo Black", sans-serif;
-  letter-spacing: -0.03em;
+  font-family: "Syne", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+}
+
+.hub-lanes {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 46px,
+      rgba(200, 245, 66, 0.07) 46px,
+      rgba(200, 245, 66, 0.07) 48px
+    );
 }
 
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(22px);
   }
   to {
     opacity: 1;
@@ -56,28 +72,41 @@ input {
   }
 }
 
-@keyframes pulse-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(230, 162, 60, 0.35);
+@keyframes lane-sweep {
+  from {
+    transform: translateX(-30%);
+    opacity: 0;
   }
-  50% {
-    box-shadow: 0 0 0 12px rgba(230, 162, 60, 0);
+  to {
+    transform: translateX(0);
+    opacity: 1;
   }
 }
 
-@keyframes floaty {
+@keyframes pulse-dot {
   0%,
   100% {
-    transform: translateY(0);
+    transform: scale(1);
+    opacity: 1;
   }
   50% {
-    transform: translateY(-8px);
+    transform: scale(1.35);
+    opacity: 0.55;
+  }
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
   }
 }
 
 .anim-rise {
-  animation: rise-in 0.55s ease both;
+  animation: rise-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-delay-1 {
@@ -87,13 +116,58 @@ input {
   animation-delay: 0.16s;
 }
 .anim-delay-3 {
-  animation-delay: 0.24s;
+  animation-delay: 0.28s;
+}
+.anim-delay-4 {
+  animation-delay: 0.4s;
 }
 
-.anim-glow {
-  animation: pulse-glow 2.4s ease-in-out infinite;
+.anim-lane {
+  animation: lane-sweep 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.anim-float {
-  animation: floaty 4.5s ease-in-out infinite;
+.anim-dot {
+  animation: pulse-dot 2.2s ease-in-out infinite;
+}
+
+.anim-drift {
+  animation: drift 5.5s ease-in-out infinite;
+}
+
+.game-strip {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transition: background 0.25s ease, transform 0.25s ease;
+}
+
+.game-strip:hover,
+.game-strip:focus-visible {
+  background: rgba(61, 224, 255, 0.06);
+  outline: none;
+}
+
+.game-strip::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent, var(--lane));
+}
+
+.trophy-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+
+.trophy-row:last-child {
+  border-bottom: 0;
 }
