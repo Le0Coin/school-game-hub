@@ -75,7 +75,7 @@ export function HubScreen() {
         <div className="rounded-3xl bg-white/70 border border-[var(--line)] p-5">
           <h2 className="display text-2xl">Trophy board</h2>
           <p className="text-sm text-[var(--moss)] mb-4">
-            1 trophy per Polytrack record + Kirilion #1 + Dropzone kill lead.
+            1 trophy per Polytrack record + Krillion #1 + Dropzone kill lead.
           </p>
           <ul className="space-y-2">
             {(data?.trophies || []).length === 0 && (

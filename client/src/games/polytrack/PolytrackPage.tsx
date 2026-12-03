@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, formatTime } from "../../lib/api";
-import { PolyRace } from "./PolyRace";
 
 type TrackInfo = {
   id: string;
@@ -12,106 +11,111 @@ type TrackInfo = {
 
 export function PolytrackPage() {
   const [tracks, setTracks] = useState<TrackInfo[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [trackId, setTrackId] = useState("summit-sprint");
+  const [timeText, setTimeText] = useState("");
   const [message, setMessage] = useState("");
   const [leaders, setLeaders] = useState<{ username: string; time_ms: number }[]>([]);
-  const [key, setKey] = useState(0);
 
   const load = useCallback(async () => {
     const data = await api<{ tracks: TrackInfo[] }>("/api/poly/tracks");
     setTracks(data.tracks);
-    if (!selected && data.tracks[0]) setSelected(data.tracks[0].id);
-  }, [selected]);
+    const cur = data.tracks.find((t) => t.id === trackId) || data.tracks[0];
+    if (cur) {
+      setTrackId(cur.id);
+      setLeaders(cur.leaders);
+    }
+  }, [trackId]);
 
   useEffect(() => {
     load().catch((e) => setMessage(e.message));
   }, [load]);
 
-  const onFinish = useCallback(
-    async (timeMs: number) => {
-      if (!selected) return;
-      try {
-        const res = await api<{
-          leaders: { username: string; time_ms: number }[];
-        }>("/api/poly/submit", {
-          method: "POST",
-          body: JSON.stringify({ trackId: selected, timeMs }),
-        });
-        setLeaders(res.leaders);
-        setMessage(`Time submitted: ${formatTime(timeMs)}`);
-        await load();
-      } catch (e) {
-        setMessage(e instanceof Error ? e.message : "Submit failed");
-      }
-    },
-    [selected, load],
-  );
-
-  const current = tracks.find((t) => t.id === selected);
+  async function submit() {
+    setMessage("");
+    // Accept m:ss.mmm or seconds
+    const raw = timeText.trim();
+    let timeMs = 0;
+    if (raw.includes(":")) {
+      const [m, rest] = raw.split(":");
+      const sec = Number(rest);
+      timeMs = Math.round(Number(m) * 60000 + sec * 1000);
+    } else {
+      timeMs = Math.round(Number(raw) * 1000);
+    }
+    try {
+      const res = await api<{ leaders: { username: string; time_ms: number }[] }>(
+        "/api/poly/submit",
+        { method: "POST", body: JSON.stringify({ trackId, timeMs }) },
+      );
+      setLeaders(res.leaders);
+      setMessage(`Saved ${formatTime(timeMs)}`);
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Submit failed");
+    }
+  }
 
   return (
-    <div className="min-h-screen px-4 py-6">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <div>
-            <a href="#hub" className="text-sm font-semibold text-[var(--moss)]">
-              ← Hub
-            </a>
-            <h1 className="display text-3xl sm:text-4xl text-[var(--moss-deep)]">Polytrack</h1>
-            <p className="text-sm text-[var(--moss)]">
-              Beat the track. First place keeps the trophy.
-            </p>
+    <div className="min-h-screen flex flex-col">
+      <div className="px-3 py-2 flex flex-wrap items-center gap-2 bg-[var(--moss-deep)] text-white">
+        <a href="#hub" className="text-sm font-semibold underline">
+          ← Hub
+        </a>
+        <span className="display text-lg">Polytrack</span>
+        <span className="text-xs opacity-90">
+          Unofficial reupload · Original by{" "}
+          <a className="underline" href="https://www.kodub.com/apps/polytrack" target="_blank" rel="noreferrer">
+            Kodub
+          </a>{" "}
+          ·{" "}
+          <a className="underline" href="https://www.crazygames.com/game/polytrack" target="_blank" rel="noreferrer">
+            CrazyGames
+          </a>
+        </span>
+      </div>
+
+      <iframe
+        title="PolyTrack"
+        src="/games/polytrack/index.html"
+        className="w-full flex-1 min-h-[70vh] border-0 bg-black"
+        allow="autoplay; fullscreen; gamepad; pointer-lock"
+      />
+
+      <div className="px-4 py-3 bg-white/90 border-t border-[var(--line)] grid gap-3 md:grid-cols-2">
+        <div>
+          <p className="text-sm font-semibold mb-1">Submit a track time to the school board</p>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={trackId}
+              onChange={(e) => setTrackId(e.target.value)}
+              className="rounded-xl border border-[var(--line)] px-3 py-2 text-sm"
+            >
+              {tracks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <input
+              value={timeText}
+              onChange={(e) => setTimeText(e.target.value)}
+              placeholder="0:42.150 or 42.15"
+              className="rounded-xl border border-[var(--line)] px-3 py-2 text-sm"
+            />
+            <button
+              onClick={submit}
+              className="rounded-xl bg-[var(--amber)] px-4 py-2 text-sm font-bold"
+            >
+              Submit
+            </button>
           </div>
-          {selected && (
-            <button
-              onClick={() => {
-                setKey((k) => k + 1);
-                setMessage("");
-              }}
-              className="rounded-xl bg-[var(--moss)] text-white px-4 py-2 font-semibold"
-            >
-              Restart
-            </button>
-          )}
+          {message && <p className="text-sm mt-2 font-semibold">{message}</p>}
         </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-3 mb-3">
-          {tracks.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => {
-                setSelected(t.id);
-                setKey((k) => k + 1);
-                setLeaders(t.leaders);
-                setMessage("");
-              }}
-              className={`shrink-0 rounded-2xl px-4 py-2 text-sm font-semibold border ${
-                selected === t.id
-                  ? "bg-[var(--amber)] border-transparent"
-                  : "bg-white/70 border-[var(--line)]"
-              }`}
-            >
-              {t.name}
-              {t.bestMs != null ? ` · ${formatTime(t.bestMs)}` : ""}
-            </button>
-          ))}
-        </div>
-
-        {selected && (
-          <PolyRace key={`${selected}-${key}`} trackId={selected} onFinish={onFinish} />
-        )}
-
-        {message && (
-          <p className="mt-3 font-semibold text-[var(--moss-deep)]">{message}</p>
-        )}
-
-        <div className="mt-5 rounded-3xl bg-white/70 border border-[var(--line)] p-4">
-          <h2 className="display text-xl mb-2">
-            {current?.name || "Track"} leaderboard
-          </h2>
-          <ul className="space-y-1">
-            {(leaders.length ? leaders : current?.leaders || []).map((l, i) => (
-              <li key={l.username + i} className="flex justify-between text-sm font-semibold">
+        <div>
+          <p className="display text-lg">School leaderboard</p>
+          <ul className="text-sm space-y-1">
+            {leaders.map((l, i) => (
+              <li key={l.username + i} className="flex justify-between font-semibold">
                 <span>
                   {i === 0 ? "🏆 " : `${i + 1}. `}
                   {l.username}
@@ -119,9 +123,7 @@ export function PolytrackPage() {
                 <span>{formatTime(l.time_ms)}</span>
               </li>
             ))}
-            {(leaders.length ? leaders : current?.leaders || []).length === 0 && (
-              <li className="text-sm text-[var(--moss)]">No times yet.</li>
-            )}
+            {leaders.length === 0 && <li className="text-[var(--moss)]">No times yet.</li>}
           </ul>
         </div>
       </div>

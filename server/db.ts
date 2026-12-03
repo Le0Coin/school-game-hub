@@ -262,4 +262,17 @@ export function fortniteLeaderboard(limit = 20) {
     .all(limit) as { username: string; kills: number; deaths: number }[];
 }
 
+/** Manual / session best kill count for Oneshot-style games. */
+export function submitFortniteKills(userId: number, kills: number) {
+  if (!Number.isFinite(kills) || kills < 0 || kills > 10_000) throw new Error("Invalid kills");
+  const k = Math.round(kills);
+  db.prepare(
+    `INSERT INTO fortnite_kills (user_id, kills, deaths, updated_at)
+     VALUES (?, ?, 0, datetime('now'))
+     ON CONFLICT(user_id) DO UPDATE SET
+       kills = MAX(kills, excluded.kills),
+       updated_at = datetime('now')`,
+  ).run(userId, k);
+}
+
 syncPasswordFile();

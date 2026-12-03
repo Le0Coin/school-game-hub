@@ -20,6 +20,7 @@ import {
   submitKirilion,
   kirilionLeaderboard,
   fortniteLeaderboard,
+  submitFortniteKills,
   syncPasswordFile,
 } from "./db.js";
 import { GATE_PASSWORD, PORT, SESSION_COOKIE } from "./config.js";
@@ -131,17 +132,17 @@ app.get("/api/hub", requireAuth, requireGate, (_req, res) => {
       {
         id: "polytrack",
         name: "Polytrack",
-        blurb: "Low-poly time trials. Hold the track record, hold the trophy.",
+        blurb: "Unofficial Kodub PolyTrack reupload. Race, editor, school board.",
       },
       {
         id: "kirilion",
-        name: "Kirilion",
-        blurb: "Endless neon run. Unlimited plays. Best score owns the trophy.",
+        name: "Krillion",
+        blurb: "OpenKrillion endless dive. Unlimited practice. Best score trophy.",
       },
       {
         id: "fortnite",
-        name: "Dropzone FFA",
-        blurb: "Never-ending free-for-all. Drop in anytime. Mobile controls.",
+        name: "Dropzone",
+        blurb: "Oneshot Royale — Fortnite-style battle royale (MIT).",
       },
     ],
     trophies: trophyLeaderboard(),
@@ -202,6 +203,19 @@ app.get("/api/fortnite/leaderboard", requireAuth, requireGate, (_req, res) => {
   res.json({ leaders: fortniteLeaderboard(25) });
 });
 
+app.post("/api/fortnite/submit", requireAuth, requireGate, (req: AuthedRequest, res) => {
+  try {
+    submitFortniteKills(req.user!.id, Number(req.body?.kills));
+    res.json({
+      ok: true,
+      leaders: fortniteLeaderboard(15),
+      trophyBoard: trophyLeaderboard(),
+    });
+  } catch (e) {
+    res.status(400).json({ error: e instanceof Error ? e.message : "Bad submit" });
+  }
+});
+
 app.get("/api/session-token", requireAuth, requireGate, (req, res) => {
   res.json({ token: readSession(req) });
 });
@@ -214,6 +228,11 @@ if (fs.existsSync(clientDist)) {
   app.use((req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     if (req.path.startsWith("/api") || req.path.startsWith("/socket.io")) return next();
+    // Don't SPA-fallback missing game assets (wasm/js/etc.)
+    if (req.path.startsWith("/games/") && path.extname(req.path)) {
+      res.status(404).send("Not found");
+      return;
+    }
     res.sendFile(path.join(clientDist, "index.html"));
   });
 }

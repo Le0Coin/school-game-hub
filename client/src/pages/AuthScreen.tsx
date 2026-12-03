@@ -36,8 +36,8 @@ export function AuthScreen() {
           Game Hub
         </p>
         <p className="mt-4 text-lg text-[var(--moss)] max-w-md anim-rise anim-delay-1">
-          Make an account, unlock the gate, then pick Polytrack, Kirilion, or Dropzone
-          FFA with your friends.
+          Make an account, unlock the gate, then pick Polytrack, Krillion, or Dropzone
+          with your friends.
         </p>
 
         <form

@@ -1,12 +1,12 @@
 # School Game Hub
 
-Private school games hub with accounts, a shared gate password, trophies, and three games:
+Private school games hub with accounts, a shared gate password, trophies, and three real games:
 
-1. **Polytrack** — low-poly time-trial racing, per-track leaderboards, 1 trophy per track record
-2. **Kirilion** — endless neon flyer, unlimited runs, best score trophy
-3. **Dropzone FFA** — never-ending free-for-all (mobile joysticks), kill leaderboard + trophy
+1. **Polytrack** — unofficial reupload of [Kodub’s PolyTrack](https://www.kodub.com/apps/polytrack) (non-commercial, with credit; see `client/public/games/polytrack/ATTRIBUTION.txt`)
+2. **Krillion** — [OpenKrillion](https://github.com/VulcanEon/openkrillion.com-service) endless practice (MIT), unlimited runs
+3. **Dropzone** — [Oneshot Royale](https://github.com/EricSpencer00/fortnite-oneshot) Fortnite-style battle royale (MIT)
 
-## Quick start (dev)
+## Quick start
 
 ```bash
 npm install
@@ -17,34 +17,18 @@ npm start
 
 Open `http://localhost:3847`
 
-Or live reload:
-
-```bash
-npm run dev
-```
-
-- App/API: `http://localhost:3847` (production build) or client Vite on `5174` while developing
-- Gate password default: `yes opener let me play` (override with `GATE_PASSWORD`)
-- Port default: `3847` (override with `PORT`)
+- Gate password default: `yes opener let me play` (`GATE_PASSWORD`)
+- Port default: `3847` (`PORT`)
+- Password recovery file on the host: `data/passwords.txt`
 
 ## Temporary Cloudflare tunnel
-
-With the server running:
 
 ```bash
 npm run tunnel
 ```
 
-Share the `*.trycloudflare.com` URL. This is temporary — fine for testing.
+## Credits
 
-## Password recovery (on the host laptop)
-
-Account passwords are stored in local SQLite and also mirrored to:
-
-`data/passwords.txt`
-
-So you can look up a friend’s password if they forget it.
-
-## Later: laptop auto-host pack
-
-After you approve this test build, we’ll add a one-click laptop pack that starts the server (and optionally a tunnel) so people can join from other Wi‑Fi networks.
+- PolyTrack © Kodub — hosted under their Mods and Reuploads terms
+- Krillion endless practice — OpenKrillion contributors (MIT)
+- Oneshot Royale — Eric Spencer (MIT)
