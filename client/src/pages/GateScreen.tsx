@@ -50,7 +50,7 @@ export function GateScreen() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full border border-[var(--line)] bg-[#070b14] px-4 py-3 mb-4 outline-none focus:border-[var(--lane)]"
-            placeholder="Shared opener"
+            placeholder="Ask the host for today’s gate password"
             required
           />
           {error && (

@@ -17,9 +17,9 @@ npm start
 
 Open `http://localhost:3847`
 
-- Gate password default: `yes opener let me play` (`GATE_PASSWORD`)
 - Port default: `3847` (`PORT`)
-- Password recovery file on the host: `data/passwords.txt`
+- Gate password: set `GATE_PASSWORD` in the environment (required when published). Locally, a one-time secret is written to `data/gate.secret` if unset.
+- Account usernames (not passwords) are listed in `data/passwords.txt` for host recovery notes.
 
 ## Temporary Cloudflare tunnel
 

@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { getSessionUser, type User } from "./db.js";
+import { getSessionUser, sessionGateOk, type User } from "./db.js";
 import { SESSION_COOKIE } from "./config.js";
 
 export type AuthedRequest = Request & { user?: User; gateOk?: boolean };
@@ -20,8 +20,7 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
 }
 
 export function requireGate(req: AuthedRequest, res: Response, next: NextFunction) {
-  const gate = req.cookies?.hub_gate;
-  if (gate !== "1") {
+  if (!sessionGateOk(readSession(req))) {
     res.status(403).json({ error: "Enter the school gate password" });
     return;
   }

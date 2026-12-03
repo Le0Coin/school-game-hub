@@ -1,5 +1,4 @@
 import express from "express";
-import cors from "cors";
 import cookieParser from "cookie-parser";
 import path from "path";
 import fs from "fs";
@@ -24,20 +23,25 @@ import {
   syncPasswordFile,
   polyLeaderboardNative,
   userTrophyCount,
+  sessionGateOk,
+  setSessionGate,
+  updateUserPasswordHash,
 } from "./db.js";
-import { GATE_PASSWORD, PORT, SESSION_COOKIE } from "./config.js";
+import {
+  GATE_PASSWORD,
+  GATE_SOURCE,
+  GATE_SECRET_PATH,
+  PORT,
+  SESSION_COOKIE,
+} from "./config.js";
 import { requireAuth, requireGate, readSession, type AuthedRequest } from "./auth.js";
+import { hashPassword, isHashedPassword, verifyPassword } from "./passwords.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const httpServer = createServer(app);
 
-app.use(
-  cors({
-    origin: true,
-    credentials: true,
-  }),
-);
+// Same-origin SPA — do not reflect arbitrary Origins with credentials.
 app.use(express.json({ limit: "256kb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -46,6 +50,7 @@ function setSession(res: express.Response, token: string) {
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
+    secure: Boolean(process.env.CURSOR_APP_ID),
     maxAge: 1000 * 60 * 60 * 24 * 30,
   });
 }
@@ -55,10 +60,11 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.get("/api/me", (req, res) => {
-  const user = getSessionUser(readSession(req));
-  const gate = req.cookies?.hub_gate === "1";
+  const token = readSession(req);
+  const user = getSessionUser(token);
+  const gate = sessionGateOk(token);
   if (!user) {
-    res.json({ user: null, gate });
+    res.json({ user: null, gate: false });
     return;
   }
   res.json({ user: { id: user.id, username: user.username }, gate });
@@ -97,9 +103,12 @@ app.post("/api/login", (req, res) => {
   const username = String(req.body?.username || "").trim();
   const password = String(req.body?.password || "");
   const user = getUserByUsername(username);
-  if (!user || user.password !== password) {
+  if (!user || !verifyPassword(password, user.password)) {
     res.status(401).json({ error: "Wrong username or password" });
     return;
+  }
+  if (!isHashedPassword(user.password)) {
+    updateUserPasswordHash(user.id, hashPassword(password));
   }
   const token = createSession(user.id);
   setSession(res, token);
@@ -110,21 +119,22 @@ app.post("/api/logout", (req, res) => {
   const token = readSession(req);
   if (token) destroySession(token);
   res.clearCookie(SESSION_COOKIE);
-  res.clearCookie("hub_gate");
   res.json({ ok: true });
 });
 
 app.post("/api/gate", requireAuth, (req, res) => {
   const password = String(req.body?.password || "");
+  if (!GATE_PASSWORD) {
+    res.status(503).json({
+      error: "Gate password is not configured. Set the GATE_PASSWORD secret for this app.",
+    });
+    return;
+  }
   if (password !== GATE_PASSWORD) {
     res.status(401).json({ error: "Wrong gate password" });
     return;
   }
-  res.cookie("hub_gate", "1", {
-    httpOnly: true,
-    sameSite: "lax",
-    maxAge: 1000 * 60 * 60 * 12,
-  });
+  setSessionGate(readSession(req), true);
   res.json({ ok: true });
 });
 
@@ -261,10 +271,6 @@ app.post("/api/balatro/submit", requireAuth, requireGate, (req: AuthedRequest, r
   }
 });
 
-app.get("/api/session-token", requireAuth, requireGate, (req, res) => {
-  res.json({ token: readSession(req) });
-});
-
 const repoRoot = path.resolve(__dirname, "..");
 const balatroPack = path.join(repoRoot, "data/balatro/play.html");
 const balatroPackCandidates = [
@@ -286,23 +292,24 @@ function ensureBalatroPack(): string | null {
   return fs.existsSync(balatroPack) ? balatroPack : null;
 }
 
-app.get(["/games/balatro/play.html", "/games/balatro/play"], (req, res) => {
+app.get(["/games/balatro/play.html", "/games/balatro/play"], (_req, res) => {
   const pack = ensureBalatroPack();
-  if (!pack) {
-    res
-      .status(503)
-      .type("html")
-      .send(
-        `<!doctype html><meta charset="utf-8"><title>Balatro packing</title>
-         <body style="margin:0;background:#0a0a0a;color:#fff;font:16px system-ui;padding:2rem">
-         <p>Local Balatro Scratch pack is missing on this machine.</p>
-         <p>Ask the hub host to place <code>data/balatro/play.html</code> (TurboWarp pack of Scratch project 1208252788).</p>
-         </body>`,
-      );
+  if (pack) {
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.sendFile(pack);
     return;
   }
-  res.setHeader("Cache-Control", "public, max-age=3600");
-  res.sendFile(pack);
+  // Fallback when the large local pack is not present (e.g. published host).
+  res
+    .type("html")
+    .send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Balatro Scratch</title>
+<style>html,body{margin:0;height:100%;background:#0a0a0a;overflow:hidden}iframe{border:0;width:100%;height:100%}</style>
+</head><body>
+<iframe title="Balatro Scratch" allow="autoplay; fullscreen; gamepad"
+  src="https://turbowarp.org/1208252788/embed?turbo&autoplay&settings-button&addons=pause"></iframe>
+</body></html>`);
 });
 
 const clientDist = path.resolve(__dirname, "../client/dist");
@@ -324,6 +331,12 @@ httpServer.listen(PORT, "0.0.0.0", () => {
   syncPasswordFile();
   const pack = ensureBalatroPack();
   console.log(`School Game Hub on http://0.0.0.0:${PORT}`);
-  console.log(`Gate password: ${GATE_PASSWORD}`);
+  if (GATE_SOURCE === "env") {
+    console.log("Gate password loaded from GATE_PASSWORD");
+  } else if (GATE_SOURCE === "local-file") {
+    console.log(`Gate password stored locally at ${GATE_SECRET_PATH} (not logged)`);
+  } else {
+    console.log("Gate password missing — set GATE_PASSWORD before unlocking games");
+  }
   console.log(pack ? `Balatro pack ready (${Math.round(fs.statSync(pack).size / 1e6)}MB)` : "Balatro pack MISSING");
 });

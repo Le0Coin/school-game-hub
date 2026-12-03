@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { hashPassword } from "./passwords.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.resolve(__dirname, "../data");
@@ -23,6 +24,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    gate_ok INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -53,16 +55,24 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_balatro_score ON balatro_scores(score DESC);
 `);
 
+try {
+  db.exec("ALTER TABLE sessions ADD COLUMN gate_ok INTEGER NOT NULL DEFAULT 0");
+} catch {
+  /* column already exists */
+}
+
 const passwordsPath = path.join(dataDir, "passwords.txt");
 
+
 export function syncPasswordFile() {
+  // Usernames only — never write password material to disk.
   const rows = db
-    .prepare("SELECT username, password, created_at FROM users ORDER BY username")
-    .all() as { username: string; password: string; created_at: string }[];
+    .prepare("SELECT username, created_at FROM users ORDER BY username")
+    .all() as { username: string; created_at: string }[];
   const header =
-    "# School Hub password recovery file (kept on this laptop only)\n" +
-    "# username | password | created_at\n";
-  const body = rows.map((r) => `${r.username} | ${r.password} | ${r.created_at}`).join("\n");
+    "# School Hub account list (usernames only; passwords are hashed in SQLite)\n" +
+    "# username | created_at\n";
+  const body = rows.map((r) => `${r.username} | ${r.created_at}`).join("\n");
   fs.writeFileSync(passwordsPath, header + body + (rows.length ? "\n" : ""), "utf8");
 }
 
@@ -83,7 +93,7 @@ export function getUserById(id: number): User | undefined {
 export function createUser(username: string, password: string): User {
   const info = db.prepare("INSERT INTO users (username, password) VALUES (?, ?)").run(
     username.trim(),
-    password,
+    hashPassword(password),
   );
   syncPasswordFile();
   return getUserById(Number(info.lastInsertRowid))!;
@@ -109,6 +119,23 @@ export function getSessionUser(token: string | undefined): User | undefined {
 
 export function destroySession(token: string) {
   db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+}
+
+export function sessionGateOk(token: string | undefined): boolean {
+  if (!token) return false;
+  const row = db.prepare("SELECT gate_ok FROM sessions WHERE token = ?").get(token) as
+    | { gate_ok: number }
+    | undefined;
+  return Boolean(row?.gate_ok);
+}
+
+export function setSessionGate(token: string | undefined, ok: boolean) {
+  if (!token) return;
+  db.prepare("UPDATE sessions SET gate_ok = ? WHERE token = ?").run(ok ? 1 : 0, token);
+}
+
+export function updateUserPasswordHash(userId: number, passwordHash: string) {
+  db.prepare("UPDATE users SET password = ? WHERE id = ?").run(passwordHash, userId);
 }
 
 /** Official PolyTrack 0.6.3 track IDs (sha hashes from Kodub catalog). */
@@ -139,7 +166,8 @@ export function trackName(trackId: string) {
 }
 
 export function submitPolyTime(userId: number, trackId: string, timeMs: number) {
-  if (!trackId || trackId.length < 8) throw new Error("Unknown track");
+  // Official catalog tracks or other PolyTrack sha256 ids only — blocks junk track spam.
+  if (!/^[a-f0-9]{64}$/i.test(trackId)) throw new Error("Unknown track");
   if (!Number.isFinite(timeMs) || timeMs < 500 || timeMs > 30 * 60 * 1000) {
     throw new Error("Invalid time");
   }
