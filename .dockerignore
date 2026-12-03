@@ -1,0 +1,10 @@
+node_modules
+client/node_modules
+client/dist
+public
+data
+.git
+*.log
+.env
+.DS_Store
+/tmp

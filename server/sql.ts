@@ -51,10 +51,14 @@ export async function ensureDb(): Promise<void> {
 }
 
 async function startLocal(): Promise<PGlite> {
-  const db = new PGlite();
+  // Persist under ./data when a volume/disk is mounted (e.g. Fly.io /app/data).
+  const dataRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../data");
+  await import("node:fs/promises").then((fs) => fs.mkdir(dataRoot, { recursive: true }));
+  const db = new PGlite(path.join(dataRoot, "pglite"));
   const files = (await readdir(migrationsDir).catch(() => []))
     .filter((f) => f.endsWith(".sql"))
     .sort();
+  // PGlite reloads existing data from disk; still ensure schema exists on first boot.
   for (const file of files) {
     await db.exec(await readFile(path.join(migrationsDir, file), "utf8"));
   }

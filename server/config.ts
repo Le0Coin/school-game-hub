@@ -32,12 +32,13 @@ function loadOrCreateLocalGate(): string {
 }
 
 const fromEnv = String(process.env.GATE_PASSWORD || "").trim();
-const published = Boolean(process.env.CURSOR_APP_ID);
+// Hosted runtimes should not invent a gate password — set GATE_PASSWORD as a secret.
+const hosted = Boolean(process.env.CURSOR_APP_ID || process.env.FLY_APP_NAME || process.env.RENDER);
 
-export const GATE_PASSWORD = fromEnv || (published ? "" : loadOrCreateLocalGate());
+export const GATE_PASSWORD = fromEnv || (hosted ? "" : loadOrCreateLocalGate());
 export const GATE_SOURCE: "env" | "local-file" | "missing" = fromEnv
   ? "env"
-  : published
+  : hosted
     ? "missing"
     : "local-file";
 export const GATE_SECRET_PATH = gateSecretPath;
