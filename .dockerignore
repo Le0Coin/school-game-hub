@@ -2,9 +2,14 @@ node_modules
 client/node_modules
 client/dist
 public
-data
 .git
 *.log
 .env
 .DS_Store
 /tmp
+passwords-usernames
+data/pglite
+data/*.sqlite
+data/gate.secret
+data/passwords.txt
+# keep data/balatro offline pack if present

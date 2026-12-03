@@ -11,7 +11,20 @@ type HubData = {
     username: string;
     time_ms: number;
   }[];
+  mirrors?: string[];
 };
+
+function mirrorLabel(url: string): string {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host.includes("fly.dev")) return "Fly";
+    if (host.includes("onrender.com") || host.includes("render.com")) return "Render";
+    if (host.includes("railway.app") || host.includes("up.railway.app")) return "Railway";
+    return host;
+  } catch {
+    return url;
+  }
+}
 
 const gameMeta: Record<
   string,
@@ -31,6 +44,11 @@ const gameMeta: Record<
     accent: "#ff4d6d",
     tag: "ANTE",
     hint: "Scratch remake. Best ante takes the trophy.",
+  },
+  pong: {
+    accent: "#c8f542",
+    tag: "PONG",
+    hint: "Vs AI, same laptop, or online rooms · touch or keyboard.",
   },
 };
 
@@ -93,7 +111,7 @@ export function HubScreen() {
             GAME HUB
           </h1>
           <p className="anim-rise anim-delay-1 mt-5 max-w-xl text-lg text-[var(--ink-dim)] sm:text-xl">
-            Three games. One trophy wall. Beat the board, keep the crown.
+            Four games. One trophy wall. Beat the board, keep the crown.
           </p>
           <div className="anim-rise anim-delay-2 mt-8 flex flex-wrap items-center gap-4">
             <a
@@ -107,6 +125,29 @@ export function HubScreen() {
               First place only earns trophies.
             </p>
           </div>
+          {(data?.mirrors || []).length > 0 && (
+            <div className="anim-rise anim-delay-2 mt-6 max-w-xl border-t border-[var(--line)] pt-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--lane)]">
+                Other hubs (if this site is blocked)
+              </p>
+              <p className="mt-1 text-sm text-[var(--ink-dim)]">
+                Same login and scores on every host — open a backup link and keep playing.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                {(data?.mirrors || []).map((url) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="border border-[var(--line)] px-3 py-2 text-xs font-bold uppercase tracking-wider text-[var(--cyan)] transition hover:border-[var(--cyan)] hover:bg-[rgba(61,224,255,0.08)]"
+                  >
+                    {mirrorLabel(url)} · open ↗
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         {error && (
@@ -163,7 +204,7 @@ export function HubScreen() {
           <div>
             <h2 className="display text-3xl text-white">Trophy wall</h2>
             <p className="mt-2 text-sm text-[var(--ink-dim)]">
-              Polytrack crowns + Krillion #1 + Balatro #1.
+              Polytrack crowns + Krillion #1 + Balatro #1 + Pong #1.
             </p>
             <div className="mt-5">
               {(data?.trophies || []).length === 0 && (

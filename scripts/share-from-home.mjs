@@ -53,12 +53,21 @@ async function healthOk() {
 
 function which(cmd) {
   return new Promise((resolve) => {
-    const child = spawn("sh", ["-lc", `command -v "$1"`, "sh", cmd], {
+    const win = process.platform === "win32";
+    const child = spawn(win ? "where" : "command", win ? [cmd] : ["-v", cmd], {
       stdio: ["ignore", "pipe", "ignore"],
+      shell: win,
     });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
-    child.on("close", (code) => resolve(code === 0 ? out.trim() : ""));
+    child.on("close", (code) => {
+      if (code !== 0) return resolve("");
+      const first = String(out)
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .find(Boolean);
+      resolve(first || "");
+    });
   });
 }
 
@@ -161,8 +170,10 @@ async function startCloudflared() {
 
 async function startLocaltunnel() {
   console.log("Starting localtunnel…");
-  const child = spawn("npx", ["--yes", "localtunnel", "--port", String(PORT)], {
+  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+  const child = spawn(npx, ["--yes", "localtunnel", "--port", String(PORT)], {
     stdio: ["ignore", "pipe", "pipe"],
+    shell: process.platform === "win32",
   });
   attachScrubbedLogs(child);
   const url = await waitForUrl(child, {

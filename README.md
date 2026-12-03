@@ -4,7 +4,7 @@ Private school games hub with accounts, a shared gate password, trophies, and th
 
 1. **Polytrack** — unofficial reupload of [Kodub’s PolyTrack](https://www.kodub.com/apps/polytrack) (non-commercial, with credit; see `client/public/games/polytrack/ATTRIBUTION.txt`)
 2. **Krillion** — [OpenKrillion](https://github.com/VulcanEon/openkrillion.com-service) endless practice (MIT). Every prompt has **200–600+** answers across Plankton → One in a Krillion rarities.
-3. **Balatro** — [Balatro Scratch](https://scratch.mit.edu/projects/1208252788) by notchisboss1000, packaged locally (no TurboWarp tab needed). Best ante wins a trophy. Place the TurboWarp HTML pack at `data/balatro/play.html` on the host if missing.
+3. **Balatro** — [NEW Balatro Scratch](https://scratch.mit.edu/projects/1148867458) (mod of notchisboss1000’s remake: planets, vouchers, more jokers). Served via TurboWarp embed / optional local pack at `data/balatro/play.html`. Best ante wins a trophy.
 
 ## Quick start (laptop)
 
@@ -44,4 +44,4 @@ If the app name is taken, change `app = "..."` in `fly.toml` and use the same na
 
 - PolyTrack © Kodub — hosted under their Mods and Reuploads terms
 - Krillion endless practice — OpenKrillion contributors (MIT)
-- Balatro Scratch — fan remake by notchisboss1000 on Scratch / TurboWarp. Not affiliated with LocalThunk / Playstack.
+- Balatro Scratch — fan remake lineage from notchisboss1000 / NEW Balatro Scratch modders on Scratch / TurboWarp. Not affiliated with LocalThunk / Playstack.

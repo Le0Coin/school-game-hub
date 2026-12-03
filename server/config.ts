@@ -26,14 +26,21 @@ function loadOrCreateLocalGate(): string {
   } catch {
     /* fall through */
   }
-  const generated = crypto.randomBytes(12).toString("base64url");
+  // School laptop default — HOST.bat also sets GATE_PASSWORD=StJames
+  const generated = "StJames";
   fs.writeFileSync(gateSecretPath, `${generated}\n`, { encoding: "utf8", mode: 0o600 });
   return generated;
 }
 
 const fromEnv = String(process.env.GATE_PASSWORD || "").trim();
 // Hosted runtimes should not invent a gate password — set GATE_PASSWORD as a secret.
-const hosted = Boolean(process.env.CURSOR_APP_ID || process.env.FLY_APP_NAME || process.env.RENDER);
+const hosted = Boolean(
+  process.env.CURSOR_APP_ID ||
+    process.env.FLY_APP_NAME ||
+    process.env.RENDER ||
+    process.env.RAILWAY_ENVIRONMENT ||
+    process.env.RAILWAY_SERVICE_ID,
+);
 
 export const GATE_PASSWORD = fromEnv || (hosted ? "" : loadOrCreateLocalGate());
 export const GATE_SOURCE: "env" | "local-file" | "missing" = fromEnv
@@ -42,3 +49,9 @@ export const GATE_SOURCE: "env" | "local-file" | "missing" = fromEnv
     ? "missing"
     : "local-file";
 export const GATE_SECRET_PATH = gateSecretPath;
+
+/** Comma-separated backup host URLs (Fly / Render / Railway mirrors). */
+export const MIRROR_URLS = String(process.env.MIRROR_URLS || "")
+  .split(",")
+  .map((u) => u.trim())
+  .filter((u) => /^https?:\/\//i.test(u));

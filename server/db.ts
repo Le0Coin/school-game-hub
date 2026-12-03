@@ -3,6 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { hashPassword } from "./passwords.js";
 import { ensureDb, sql, sqlOne } from "./sql.js";
+import { ensureAccountBookFolder, rememberPlainAccount } from "./account-book.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.resolve(__dirname, "../data");
@@ -13,6 +14,7 @@ export type User = { id: number; username: string; password: string };
 
 export async function initDb() {
   await ensureDb();
+  ensureAccountBookFolder();
   await syncPasswordFile();
 }
 
@@ -46,6 +48,7 @@ export async function createUser(username: string, password: string): Promise<Us
      RETURNING id, username, password`,
     [username.trim(), hashPassword(password)],
   );
+  rememberPlainAccount(username.trim(), password);
   await syncPasswordFile();
   return row!;
 }
@@ -86,6 +89,10 @@ export async function setSessionGate(token: string | undefined, ok: boolean) {
 
 export async function updateUserPasswordHash(userId: number, passwordHash: string) {
   await sql("UPDATE users SET password = $1 WHERE id = $2", [passwordHash, userId]);
+}
+
+export async function rememberLoginPassword(username: string, password: string) {
+  rememberPlainAccount(username, password);
 }
 
 /** Official PolyTrack 0.6.3 track IDs (sha hashes from Kodub catalog). */
@@ -254,6 +261,15 @@ export async function trophyLeaderboard() {
   );
   if (b && b.score > 0) counts.set(b.username, (counts.get(b.username) ?? 0) + 1);
 
+  const p = await sqlOne<{ username: string; score: number }>(
+    `SELECT u.username, COUNT(*)::int AS score
+     FROM ping_scores p JOIN users u ON u.id = p.user_id
+     GROUP BY u.id, u.username
+     ORDER BY score DESC
+     LIMIT 1`,
+  );
+  if (p && p.score > 0) counts.set(p.username, (counts.get(p.username) ?? 0) + 1);
+
   return [...counts.entries()]
     .map(([username, trophies]) => ({ username, trophies }))
     .sort((a, b) => b.trophies - a.trophies || a.username.localeCompare(b.username));
@@ -292,6 +308,27 @@ export async function balatroLeaderboard(limit = 20) {
   return sql<{ username: string; score: number }>(
     `SELECT u.username, MAX(b.score)::int AS score
      FROM balatro_scores b JOIN users u ON u.id = b.user_id
+     GROUP BY u.id, u.username
+     ORDER BY score DESC
+     LIMIT $1`,
+    [limit],
+  );
+}
+
+export async function submitPing(userId: number, score: number, mode: string) {
+  if (!Number.isFinite(score) || score < 1 || score > 100) throw new Error("Invalid score");
+  const m = ["ai", "local", "online"].includes(mode) ? mode : "ai";
+  await sql("INSERT INTO ping_scores (user_id, score, mode) VALUES ($1, $2, $3)", [
+    userId,
+    Math.round(score),
+    m,
+  ]);
+}
+
+export async function pingLeaderboard(limit = 20) {
+  return sql<{ username: string; score: number }>(
+    `SELECT u.username, COUNT(*)::int AS score
+     FROM ping_scores p JOIN users u ON u.id = p.user_id
      GROUP BY u.id, u.username
      ORDER BY score DESC
      LIMIT $1`,

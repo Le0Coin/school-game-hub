@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS ping_scores (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  score INTEGER NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'ai',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ping_score ON ping_scores(score DESC);

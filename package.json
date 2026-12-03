@@ -10,13 +10,17 @@
     "dev:client": "npm run dev --prefix client",
     "postinstall": "npm install --prefix client",
     "build": "npm run build --prefix client && node -e \"require('fs').accessSync('public/index.html')\" && node scripts/migrate.mjs",
-    "start": "tsx server/index.ts",
+    "start": "node scripts/migrate.mjs && tsx server/index.ts",
     "share": "node scripts/share-from-home.mjs",
-    "tunnel": "cloudflared tunnel --url http://127.0.0.1:3847"
+    "tunnel": "cloudflared tunnel --url http://127.0.0.1:3847",
+    "pack:balatro": "node scripts/pack-balatro.mjs",
+    "zip:laptop": "powershell -ExecutionPolicy Bypass -File scripts/make-laptop-zip.ps1"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.14",
+    "@turbowarp/packager": "3.14.0",
     "cookie-parser": "^1.4.7",
+    "cross-fetch": "4.1.0",
     "express": "^5.1.0",
     "pg": "^8.16.3",
     "socket.io": "^4.8.1",

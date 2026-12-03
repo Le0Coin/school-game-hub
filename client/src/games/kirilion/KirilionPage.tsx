@@ -1,6 +1,15 @@
+import { useRef } from "react";
+import { MobileKeyPad } from "../../components/MobileKeyPad";
 import { TrophyBadge } from "../../components/TrophyBadge";
 
+const KRILLION_KEYS = [
+  { label: "Enter", key: "Enter", code: "Enter", wide: true },
+  { label: "Esc", key: "Escape", code: "Escape" },
+];
+
 export function KirilionPage() {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
   return (
     <div className="min-h-screen flex flex-col relative bg-[#061018]">
       <div className="px-3 py-2 flex flex-wrap items-center gap-2 bg-[#0a1524] text-white z-10">
@@ -8,16 +17,23 @@ export function KirilionPage() {
           ← Hub
         </a>
         <span className="display text-lg">Krillion</span>
-        <span className="text-xs opacity-90">Unlimited · tap Begin Descent to play</span>
+        <span className="text-xs opacity-90">
+          Unlimited · tap Begin Descent · works on phone/iPad keyboard
+        </span>
       </div>
 
-      <iframe
-        title="Krillion Endless"
-        src="/games/krillion/index.html"
-        className="flex-1 w-full min-h-0 border-0 bg-[#061018]"
-        style={{ height: "calc(100vh - 52px)" }}
-        allow="autoplay"
-      />
+      <div className="relative flex-1 min-h-0">
+        <iframe
+          ref={iframeRef}
+          title="Krillion Endless"
+          src="/games/krillion/index.html"
+          className="absolute inset-0 w-full h-full border-0 bg-[#061018]"
+          allow="autoplay"
+        />
+        <div className="sm:hidden">
+          <MobileKeyPad iframeRef={iframeRef} keys={KRILLION_KEYS} />
+        </div>
+      </div>
       <TrophyBadge />
     </div>
   );

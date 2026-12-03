@@ -9,6 +9,7 @@ data/*.sqlite
 data/*.sqlite-*
 data/passwords.txt
 data/gate.secret
+passwords-usernames/
 .DS_Store
 .env
 *.log

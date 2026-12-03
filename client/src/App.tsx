@@ -5,13 +5,16 @@ import { HubScreen } from "./pages/HubScreen";
 import { PolytrackPage } from "./games/polytrack/PolytrackPage";
 import { KirilionPage } from "./games/kirilion/KirilionPage";
 import { BalatroPage } from "./games/balatro/BalatroPage";
+import { PongPage } from "./games/pong/PongPage";
 import { useEffect, useState } from "react";
 
-type Route = "hub" | "polytrack" | "kirilion" | "balatro";
+type Route = "hub" | "polytrack" | "kirilion" | "balatro" | "pong";
 
 function routeFromHash(): Route {
   const h = location.hash.replace("#", "");
-  if (h === "polytrack" || h === "kirilion" || h === "balatro") return h;
+  if (h === "polytrack" || h === "kirilion" || h === "balatro" || h === "pong" || h === "ping") {
+    return h === "ping" ? "pong" : h;
+  }
   return "hub";
 }
 
@@ -39,5 +42,6 @@ export default function App() {
   if (route === "polytrack") return <PolytrackPage />;
   if (route === "kirilion") return <KirilionPage />;
   if (route === "balatro") return <BalatroPage />;
+  if (route === "pong") return <PongPage />;
   return <HubScreen />;
 }

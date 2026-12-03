@@ -72,11 +72,11 @@ export function BalatroPage() {
         </a>
         <span className="display text-lg">Balatro</span>
         <span className="text-xs opacity-90">
-          Scratch remake · runs locally · enter ante + SAVE
+          Offline pack · tap/drag on phone · enter ante + SAVE
         </span>
         <a
           className="text-xs underline opacity-80 ml-auto"
-          href="https://scratch.mit.edu/projects/1208252788"
+          href="https://scratch.mit.edu/projects/1148867458"
           target="_blank"
           rel="noreferrer"
         >

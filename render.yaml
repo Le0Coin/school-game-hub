@@ -1,0 +1,21 @@
+# Render Blueprint — School Game Hub (Docker)
+# https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: school-game-hub
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "8080"
+      - key: GATE_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: MIRROR_URLS
+        sync: false
