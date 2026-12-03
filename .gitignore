@@ -2,6 +2,9 @@ node_modules/
 client/node_modules/
 client/dist/
 dist/
+# Vite build output for Cursor/Vercel publish
+/public/
+!client/public/
 data/*.sqlite
 data/*.sqlite-*
 data/passwords.txt

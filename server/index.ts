@@ -384,8 +384,12 @@ app.get(["/games/balatro/play.html", "/games/balatro/play"], (_req, res) => {
 </body></html>`);
 });
 
-const clientDist = path.resolve(__dirname, "../client/dist");
-if (fs.existsSync(clientDist)) {
+const clientDistCandidates = [
+  path.resolve(__dirname, "../public"),
+  path.resolve(__dirname, "../client/dist"),
+];
+const clientDist = clientDistCandidates.find((dir) => fs.existsSync(path.join(dir, "index.html")));
+if (clientDist) {
   app.use(express.static(clientDist));
   app.use((req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();

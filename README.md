@@ -18,6 +18,7 @@ Open `http://localhost:3847` on the laptop.
 
 - Port default: `3847` (`PORT`)
 - Database: Cursor-hosted Postgres when published (`DATABASE_URL`); local PGlite in memory/dev when unset
+- UI build output: top-level `public/` (required by Cursor/Vercel publish)
 - Gate password: set `GATE_PASSWORD` in the environment, or use the one-time local secret in `data/gate.secret`
 - Account usernames (not passwords) are listed in `data/passwords.txt` for host recovery notes
 - Keep the Balatro pack at `data/balatro/play.html` on this laptop (published host falls back to TurboWarp embed)

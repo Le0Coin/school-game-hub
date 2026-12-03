@@ -9,7 +9,7 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "npm run dev --prefix client",
     "postinstall": "npm install --prefix client",
-    "build": "npm run build --prefix client && node scripts/migrate.mjs",
+    "build": "npm run build --prefix client && node -e \"require('fs').accessSync('public/index.html')\" && node scripts/migrate.mjs",
     "start": "tsx server/index.ts",
     "share": "node scripts/share-from-home.mjs",
     "tunnel": "cloudflared tunnel --url http://127.0.0.1:3847"
