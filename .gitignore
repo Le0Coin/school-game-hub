@@ -8,3 +8,7 @@ data/passwords.txt
 .DS_Store
 .env
 *.log
+
+# Local Scratch Balatro pack (too large for git)
+data/balatro/
+data/

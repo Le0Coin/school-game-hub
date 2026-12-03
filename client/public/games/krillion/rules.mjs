@@ -45,7 +45,8 @@ export function matchAnswer(input, answers) {
   const entries = answers.flatMap(a => [a.answer, ...(a.aliases || []), ...(commonAliases[normalize(a.answer)] || [])].map(word => ({ word, a, key: normalize(word) })));
   const exact = entries.find(e => e.key === key);
   if (exact) return { ...exact.a, correction: key !== normalize(exact.a.answer) };
-  const allowance = key.length < 4 ? 0 : key.length < 8 ? 1 : 2;
+  // Slightly generous edit distance so close spellings auto-correct in school play.
+  const allowance = key.length < 4 ? 0 : key.length < 7 ? 1 : key.length < 12 ? 2 : 3;
   const candidates = entries.map(e => ({ ...e, d: distance(key, e.key, allowance) })).filter(e => e.d <= allowance).sort((a, b) => a.d - b.d);
   if (candidates.length && (!candidates[1] || candidates[0].d < candidates[1].d || candidates[0].a.answer === candidates[1].a.answer)) return { ...candidates[0].a, correction: true };
   return null;

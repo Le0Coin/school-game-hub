@@ -137,20 +137,21 @@ export function createEngine({ storage, statistics = null, now = Date.now, rando
       const prompt = questions(r.ids)[r.round];
       const raw = String(data.answer || '').trim().slice(0, 256);
       const expired = now() >= r.roundStart + ROUND_MS;
-      // No fuzzy matching for symbols/short words. A near match must be confirmed;
-      // an automatic timeout never turns a typo into a correct answer.
+      // Fuzzy near-matches auto-correct immediately (no second submit).
+      // Timeouts never invent a match from an empty/expired field.
       let match = !expired && raw ? matchPractice(raw, prompt) : null;
       if (match && normalize(raw).length < 4 && ![match.answer, ...match.aliases].some(x => normalize(x) === normalize(raw))) match = null;
       const exact = match && [match.answer, ...match.aliases].some(x => normalize(x) === normalize(raw) || normalize(x) === normalize(cleanInput(raw)));
-      if (!exact && match && data.confirm !== true) return { correction: match.answer, original: raw };
       if (!match && !expired && !data.timeout) return { rejected: true, message: 'That does not match this category. Try another answer before time runs out.' };
       const scoring=r.scoring?.[prompt.id];
       const observed=match&&scoring?.mode==='observed'?scoring.answers[normalize(match.answer)]:null;
+      const autoCorrected = Boolean(match && !exact);
       const result = { round: r.round, rawAnswer: raw || null, answer: match?.answer || null, tier: observed?.tier||match?.tier||null, score: observed?.score??(match?TIERS[match.tier].score:0),
-        scoringMode:observed?'observed':'preset',sampleSize:scoring?.sampleSize??null,
-        quip: !match?'The answer window closed. Review this category after the dive.':observed?
+        scoringMode:observed?'observed':'preset',sampleSize:scoring?.sampleSize??null, autoCorrected,
+        quip: !match?'The answer window closed. Review this category after the dive.':
+          (autoCorrected ? `Auto-corrected “${raw}” → “${match.answer}”. ` : '') + (observed?
           `${(observed.proportion*100).toFixed(1)}% in ${scoring.sampleSize} first valid answers · ${scoring.snapshotDay} snapshot.`:
-          'Preset practice score · this category needs 50 first valid answers for observed scoring.', promptText: prompt.text };
+          'Preset practice score · this category needs 50 first valid answers for observed scoring.'), promptText: prompt.text };
       r.results.push(result); r.round++; r.roundStart = null;
       save(db);
       if(match && statistics) {try{statistics.enqueue(prompt.id,normalize(match.answer))}catch{}}

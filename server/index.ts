@@ -144,7 +144,7 @@ app.get("/api/hub", requireAuth, requireGate, (_req, res) => {
       {
         id: "balatro",
         name: "Balatro",
-        blurb: "Scratch Balatro remake (TurboWarp) · best ante trophy.",
+        blurb: "Scratch Balatro remake · runs locally on this hub · best ante trophy.",
       },
     ],
     trophies: trophyLeaderboard(),
@@ -265,6 +265,46 @@ app.get("/api/session-token", requireAuth, requireGate, (req, res) => {
   res.json({ token: readSession(req) });
 });
 
+const repoRoot = path.resolve(__dirname, "..");
+const balatroPack = path.join(repoRoot, "data/balatro/play.html");
+const balatroPackCandidates = [
+  balatroPack,
+  "/tmp/scratch-balatro/packed.html",
+  path.join(repoRoot, "client/public/games/balatro/play.html"),
+];
+
+function ensureBalatroPack(): string | null {
+  for (const candidate of balatroPackCandidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).size > 1_000_000) {
+      if (candidate !== balatroPack) {
+        fs.mkdirSync(path.dirname(balatroPack), { recursive: true });
+        fs.copyFileSync(candidate, balatroPack);
+      }
+      return balatroPack;
+    }
+  }
+  return fs.existsSync(balatroPack) ? balatroPack : null;
+}
+
+app.get(["/games/balatro/play.html", "/games/balatro/play"], (req, res) => {
+  const pack = ensureBalatroPack();
+  if (!pack) {
+    res
+      .status(503)
+      .type("html")
+      .send(
+        `<!doctype html><meta charset="utf-8"><title>Balatro packing</title>
+         <body style="margin:0;background:#0a0a0a;color:#fff;font:16px system-ui;padding:2rem">
+         <p>Local Balatro Scratch pack is missing on this machine.</p>
+         <p>Ask the hub host to place <code>data/balatro/play.html</code> (TurboWarp pack of Scratch project 1208252788).</p>
+         </body>`,
+      );
+    return;
+  }
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.sendFile(pack);
+});
+
 const clientDist = path.resolve(__dirname, "../client/dist");
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
@@ -282,6 +322,8 @@ if (fs.existsSync(clientDist)) {
 
 httpServer.listen(PORT, "0.0.0.0", () => {
   syncPasswordFile();
+  const pack = ensureBalatroPack();
   console.log(`School Game Hub on http://0.0.0.0:${PORT}`);
   console.log(`Gate password: ${GATE_PASSWORD}`);
+  console.log(pack ? `Balatro pack ready (${Math.round(fs.statSync(pack).size / 1e6)}MB)` : "Balatro pack MISSING");
 });
