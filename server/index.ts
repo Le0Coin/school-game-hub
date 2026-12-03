@@ -330,7 +330,8 @@ if (fs.existsSync(clientDist)) {
 httpServer.listen(PORT, "0.0.0.0", () => {
   syncPasswordFile();
   const pack = ensureBalatroPack();
-  console.log(`School Game Hub on http://0.0.0.0:${PORT}`);
+  console.log(`School Game Hub ready on local port ${PORT}`);
+  console.log("Share from home without exposing your IP: npm run share");
   if (GATE_SOURCE === "env") {
     console.log("Gate password loaded from GATE_PASSWORD");
   } else if (GATE_SOURCE === "local-file") {
